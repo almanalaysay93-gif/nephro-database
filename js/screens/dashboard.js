@@ -20,10 +20,16 @@ function link(href, text, className = "dash-link") {
   return el("a", { class: className, href }, text);
 }
 
+function dashboardAction(href, text) {
+  const action = linkButton(href, text, "primary", { class: "dash-more" });
+  action.prepend(icon(href === "#/calendar/new" ? "add" : "calendar"));
+  return action;
+}
+
 function emptyLine(text, href, actionText) {
   return el("div", { class: "dash-empty" },
     el("p", { text }),
-    el("p", { class: "dash-empty-action" }, link(href, actionText)));
+    dashboardAction(href, actionText));
 }
 
 function statusBadge(status) {
@@ -159,7 +165,7 @@ function todayPanel(model) {
       el("p", { class: "dash-meta", text: r.reason || S.dashboard.noReason })),
     statusBadge(r.status)))));
   if (rows.length > LIST_LIMIT) {
-    panel.append(link("#/calendar", S.dashboard.viewAll(rows.length), "dash-more"));
+    panel.append(dashboardAction("#/calendar", S.dashboard.viewAll(rows.length)));
   }
   return panel;
 }
@@ -176,7 +182,7 @@ function alertsPanel(model) {
     icon(r.kind === "overdue" ? "warning" : "schedule"),
     link(`#/patient/${r.patientId}`, r.text)))));
   if (rows.length > LIST_LIMIT) {
-    panel.append(link("#/calendar", S.dashboard.viewAll(rows.length), "dash-more"));
+    panel.append(dashboardAction("#/calendar", S.dashboard.viewAll(rows.length)));
   }
   return panel;
 }
@@ -203,7 +209,7 @@ function agendaPanel(model) {
         patientLink(r),
         el("p", { class: "dash-meta", text: r.reason || S.dashboard.noReason })),
       statusBadge(r.status)))))));
-  panel.append(link("#/calendar", S.dashboard.calendarAction, "dash-more"));
+  panel.append(dashboardAction("#/calendar", S.dashboard.calendarAction));
   return panel;
 }
 

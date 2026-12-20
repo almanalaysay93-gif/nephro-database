@@ -127,7 +127,7 @@
 
 .dash-empty { display: flex; flex-direction: column; gap: var(--space-1); }
 .dash-empty p { margin: 0; font-size: var(--text-sm); color: var(--color-text-2); }
-.dash-empty-action { font-weight: var(--weight-semibold); }
+.dash-empty .dash-more { margin-top: var(--space-2); }
 
 .dash-link {
   color: var(--color-accent-ink);

@@ -9,7 +9,7 @@
      reduced motion (View Transitions do not switch themselves off) and when animate is false.
    - Reveals on entry: hidden state exists only under html.js-motion (set by NephroMotion.init()),
      and only on the allowlisted targets that start below the fold at render time.
-   - Micro-motion: press moves 1px down on buttons and nav items. Hover lifts cards 2px on
+   - Micro-motion: Anime.js handles control presses. Hover lifts cards 2px on
      hover-capable fine pointers. Focus rings are never animated.
    - Toast and dialog rules are unchanged from the earlier pass.
    - Reduced motion: no movement and no keyframes. Reveals are visible at once. State changes still
@@ -144,21 +144,10 @@
     }
   }
 
-  /* Press feedback: 1px down on buttons, sidebar links and bottom-nav items, plus the existing
-     colour change on primary and secondary buttons (100 ms or less). No scale, no shadow change. */
+  /* Anime.js owns transforms. Keep color feedback independent of motion. */
   .btn {
-    transition:
-      background-color var(--dur-fast) var(--ease-standard),
-      border-color var(--dur-fast) var(--ease-standard),
-      transform var(--motion-press) var(--ease-standard);
-  }
-
-  .btn-primary,
-  .btn-secondary {
-    transition:
-      background-color var(--motion-press) var(--ease-standard),
-      border-color var(--motion-press) var(--ease-standard),
-      transform var(--motion-press) var(--ease-standard);
+    transition: background-color var(--motion-press) var(--ease-standard),
+                border-color var(--motion-press) var(--ease-standard);
   }
 
   .btn-primary:active:not([aria-disabled="true"]) {
@@ -167,23 +156,6 @@
 
   .btn-secondary:active:not([aria-disabled="true"]) {
     background: var(--color-surface-sunken);
-  }
-
-  /* Theme toggle flips palette tokens synchronously; transition only the 1px press transform so
-     background/border never lag behind the instant text/icon colour change. */
-  .theme-toggle {
-    transition: transform var(--motion-press) var(--ease-standard);
-  }
-
-  .btn:active:not([aria-disabled="true"]),
-  .sidebar-link:active,
-  .nav-item:active {
-    transform: translateY(1px);
-  }
-
-  .sidebar-link,
-  .nav-item {
-    transition: transform var(--motion-press) var(--ease-standard);
   }
 
   /* Hover lift: 2px on the two card types, only on hover-capable fine pointers. */

@@ -1,4 +1,6 @@
-// Motion for the Nephro Database demo. Native APIs only: View Transitions, IntersectionObserver
+import { animate } from "./vendor/anime.esm.min.js";
+
+// Motion for the Nephro Database demo. Anime.js, View Transitions, IntersectionObserver
 // and matchMedia. Importing this module has no side effects; nothing modifies the DOM until
 // NephroMotion.init() or NephroMotion.navigate() is called. Motion CSS lives in css/motion.css.
 
@@ -27,6 +29,30 @@ const settled = new WeakSet();
 
 function reduceMotion() {
   return typeof window.matchMedia === "function" && window.matchMedia(REDUCE_QUERY).matches;
+}
+
+// Delegate so buttons created on route changes and in dialogs work immediately.
+const controls = "button, .btn, [role=button], input:is([type=submit],[type=button],[type=reset]), .sidebar-link, .nav-item, .dash-day, .chart-tab, summary";
+const presses = new WeakMap();
+
+function pressControl(event) {
+  if (event.type === "pointerdown" && (event.button !== 0 || !event.isPrimary)) return;
+  // Keyboard and assistive clicks have no preceding pointerdown.
+  if (event.type === "click" && event.detail !== 0) return;
+  const control = event.target.closest?.(controls);
+  if (!control || control.matches(':disabled, [aria-disabled="true"]') || reduceMotion()) return;
+  presses.get(control)?.revert();
+  const press = animate(control, {
+    keyframes: [
+      { scale: 0.94, translateY: 2, duration: 75, ease: "outQuad" },
+      { scale: 1, translateY: 0, duration: 230, ease: "outBack(1.6)" },
+    ],
+    onComplete(animation) {
+      animation.revert();
+      presses.delete(control);
+    },
+  });
+  presses.set(control, press);
 }
 
 function motionOn() {
@@ -109,6 +135,8 @@ export const NephroMotion = {
   init() {
     if (initialised) return;
     initialised = true;
+    document.addEventListener("pointerdown", pressControl, true);
+    document.addEventListener("click", pressControl, true);
     const root = document.documentElement;
     if (typeof window.matchMedia !== "function") {
       root.classList.add("js-motion");
