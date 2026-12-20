@@ -5,6 +5,7 @@ import { S } from "./strings.js";
 import { el, icon } from "./lib.js";
 import * as store from "./store.js";
 import { route, start, refresh, currentIsForm } from "./router.js";
+import { NephroMotion } from "./motion.js";
 import { patientsScreen } from "./screens/patients.js";
 import { addPatientScreen } from "./screens/addPatient.js";
 import { patientScreen } from "./screens/patient.js";
@@ -13,6 +14,7 @@ import { labHistoryScreen, labFormScreen } from "./screens/lab.js";
 import { draftScreen, issuedScreen } from "./screens/draft.js";
 import { appointmentsScreen, appointmentFormScreen } from "./screens/appointments.js";
 import { aboutScreen } from "./screens/about.js";
+import { dashboardScreen } from "./screens/dashboard.js";
 
 function fillStaticText() {
   document.querySelectorAll("[data-text]").forEach((node) => {
@@ -34,6 +36,7 @@ function buildBottomNav() {
   if (!nav) return;
   nav.setAttribute("aria-label", S.app.mainNavLabel);
   const items = [
+    ["dashboard", "#/dashboard", S.shell.navDashboard, "grid"],
     ["patients", "#/patients", S.app.navPatients, "person"],
     ["appointments", "#/calendar", S.app.navAppointments, "calendar"],
     ["about", "#/about", S.app.navAbout, "info"],
@@ -42,7 +45,27 @@ function buildBottomNav() {
     el("a", { class: "nav-item", href, "data-nav": key }, icon(iconName), el("span", { class: "nav-label", text: label }))));
 }
 
+// Desktop rail (>=1024px, css/shell.css). Same nav keys as the bottom nav so setNav marks both.
+function buildSidebar() {
+  const nav = document.getElementById("sidebar");
+  if (!nav) return;
+  nav.setAttribute("aria-label", S.app.mainNavLabel);
+  const items = [
+    ["dashboard", "#/dashboard", S.shell.navDashboard, "grid"],
+    ["patients", "#/patients", S.shell.navPatients, "person"],
+    ["appointments", "#/calendar", S.shell.navAppointments, "calendar"],
+    ["about", "#/about", S.shell.navAbout, "info"],
+  ];
+  nav.replaceChildren(
+    el("div", { class: "sidebar-brand" },
+      el("span", { class: "sidebar-name", text: S.app.name }),
+      el("span", { class: "sidebar-demo", text: S.app.demoLabel })),
+    ...items.map(([key, href, label, iconName]) =>
+      el("a", { class: "sidebar-link", href, "data-nav": key }, icon(iconName), el("span", { class: "sidebar-label", text: label }))));
+}
+
 function registerRoutes() {
+  route("/dashboard", dashboardScreen);
   route("/patients", patientsScreen);
   route("/patients/new", addPatientScreen);
   route("/patient/:id", patientScreen);
@@ -61,8 +84,10 @@ function registerRoutes() {
 function boot() {
   fillStaticText();
   buildBottomNav();
+  buildSidebar();
   store.load();
   registerRoutes();
+  NephroMotion.init();
   // Other tabs: re-read and re-render, except while a form is open (cannot lose typed values).
   store.watchOtherTabs(() => {
     if (!currentIsForm()) refresh();

@@ -43,6 +43,14 @@ a {
   outline-offset: var(--focus-offset);
 }
 
+/* Native date and time segments can hold focus inside the input. */
+@media screen {
+  input:is([type="date"], [type="time"]):focus-within {
+    outline: var(--focus-width) solid var(--color-accent);
+    outline-offset: var(--focus-offset);
+  }
+}
+
 :where(main, h1, h2, h3, [tabindex="-1"]):focus {
   outline: none;
 }

@@ -1,31 +1,103 @@
-/* Motion (Agent 5). Minimal level: BUILD_BRIEF Q9, DESIGN 5.4, TASTE section 6.
-   - Only opacity and transform move. Durations and easing come from tokens in tokens.css
-     (--dur-fast 120ms, --dur-base 180ms, --motion-press 100ms, --ease-standard). No keyframes, no loops,
-     no scroll, parallax or 3D, no blur, no scale.
-   - Entrances use @starting-style (runs once when an element is first rendered), so no
-     JavaScript timers are needed to play them.
-   - Only three moves: route fade (router.js adds .motion-route on route change, not on
-     refresh), dialog open (phone: 16px slide plus fade; desktop: fade), toast enter and
-     exit (fade only). Press feedback is a background colour change on primary buttons.
-   - Scoped to screen media: print gets no motion. The DEMO band and the focusable
-     invalidation banner are never given a motion class.
-   - Focus is never animated: the focus ring appears instantly, and focus moves in the
-     same frame as the route change, not after the fade. */
+/* Motion (NephroMotion-01, role Motion). Owner of reduced-motion behaviour. Behaviour lives in js/motion.js.
+   - Only opacity, translate and transform move. No geometry is animated and no layout box changes.
+   - Durations and easing come from tokens.css: --dur-fast 120ms, --dur-base 180ms,
+     --motion-press 100ms, --ease-standard. Reduced motion sets those tokens to 0.
+   - Route change: View Transitions name only .main (view-transition-name: page). The sidebar,
+     top bar and DEMO band stay static. Compact layouts use the in-place fade. Forward and back shift
+     the new page 8px; no-preference is a fade. Keyframes play once per route change.
+     Fallback without View Transitions: opacity fade on .motion-route. navigate() skips both under
+     reduced motion (View Transitions do not switch themselves off) and when animate is false.
+   - Reveals on entry: hidden state exists only under html.js-motion (set by NephroMotion.init()),
+     and only on the allowlisted targets that start below the fold at render time.
+   - Micro-motion: press moves 1px down on buttons and nav items. Hover lifts cards 2px on
+     hover-capable fine pointers. Focus rings are never animated.
+   - Toast and dialog rules are unchanged from the earlier pass.
+   - Reduced motion: no movement and no keyframes. Reveals are visible at once. State changes still
+     happen, but instantly.
+   - Print: every motion rule is inert (see @media print at the end). css/print.css is not changed. */
+
+:root {
+  --motion-route-offset: 8px;
+  --motion-reveal-offset: 8px;
+}
+
+@keyframes motion-route-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-vt-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes motion-vt-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-vt-in-forward {
+  from { opacity: 0; transform: translateX(var(--motion-route-offset)); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes motion-vt-in-back {
+  from { opacity: 0; transform: translateX(calc(var(--motion-route-offset) * -1)); }
+  to { opacity: 1; transform: none; }
+}
 
 @media screen {
-  /* Route change: opacity 0 to 1, no translate (DESIGN 5.4). */
+  /* Keep the fixed bar opaque while content fades behind it. */
+  .bottom-nav {
+    background-color: var(--color-surface);
+  }
+
+  /* Route change, View Transitions. Only .main is named, so chrome stays in the static root. */
+  .main {
+    view-transition-name: page;
+  }
+
+  /* Suppress the browser’s default 250ms root animation. */
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  /* No size animation on the page group: the new page size is applied at once. */
+  ::view-transition-group(page) {
+    animation: none;
+  }
+
+  ::view-transition-old(page) {
+    animation-name: motion-vt-out;
+    animation-duration: var(--motion-press);
+    animation-timing-function: var(--ease-standard);
+    animation-fill-mode: both;
+  }
+
+  ::view-transition-new(page) {
+    animation-name: motion-vt-in;
+    animation-duration: var(--motion-press);
+    animation-timing-function: var(--ease-standard);
+    animation-fill-mode: both;
+  }
+
+  html[data-motion-dir="forward"]::view-transition-new(page) {
+    animation-name: motion-vt-in-forward;
+  }
+
+  html[data-motion-dir="back"]::view-transition-new(page) {
+    animation-name: motion-vt-in-back;
+  }
+
+  /* Route change fallback (no View Transitions): opacity only, --dur-fast. Keyframes, not a
+     transition, because the class is added after the screen has already been styled. */
   .motion-route {
-    transition: opacity var(--dur-fast) var(--ease-standard);
+    animation: motion-route-in var(--dur-fast) var(--ease-standard) backwards;
   }
 
-  @starting-style {
-    .motion-route {
-      opacity: 0;
-    }
-  }
-
-  /* Toast enter and exit: opacity only, no slide (CR-8, TASTE A14).
-     Exit: ui.js adds .is-leaving and removes the node after 120 ms. */
+  /* Toast enter and exit: opacity only. ui.js adds .is-leaving and removes the node after 120 ms. */
   .toast {
     transition: opacity var(--dur-fast) var(--ease-standard);
   }
@@ -41,9 +113,8 @@
     pointer-events: none;
   }
 
-  /* Dialog and bottom sheet open. Desktop: fade only. Phone (below 720 px): 16px
-     translateY to 0 plus fade (DESIGN 5.4). display and overlay are listed with
-     allow-discrete so the top-layer entry can run; they are not animated. */
+  /* Dialog open. Desktop: fade only. Phone (below 720 px): 16px translateY to 0 plus fade.
+     display and overlay are listed with allow-discrete so the top-layer entry can run. */
   dialog.dialog {
     transition:
       opacity var(--dur-fast) var(--ease-standard),
@@ -73,13 +144,21 @@
     }
   }
 
-  /* Press feedback on primary controls: background colour only, 100 ms or less.
-     No scale, no shadow change, no bounce. Disabled buttons get no press state. */
+  /* Press feedback: 1px down on buttons, sidebar links and bottom-nav items, plus the existing
+     colour change on primary and secondary buttons (100 ms or less). No scale, no shadow change. */
+  .btn {
+    transition:
+      background-color var(--dur-fast) var(--ease-standard),
+      border-color var(--dur-fast) var(--ease-standard),
+      transform var(--motion-press) var(--ease-standard);
+  }
+
   .btn-primary,
   .btn-secondary {
     transition:
       background-color var(--motion-press) var(--ease-standard),
-      border-color var(--motion-press) var(--ease-standard);
+      border-color var(--motion-press) var(--ease-standard),
+      transform var(--motion-press) var(--ease-standard);
   }
 
   .btn-primary:active:not([aria-disabled="true"]) {
@@ -89,19 +168,89 @@
   .btn-secondary:active:not([aria-disabled="true"]) {
     background: var(--color-surface-sunken);
   }
+
+  .btn:active:not([aria-disabled="true"]),
+  .sidebar-link:active,
+  .nav-item:active {
+    transform: translateY(1px);
+  }
+
+  .sidebar-link,
+  .nav-item {
+    transition: transform var(--motion-press) var(--ease-standard);
+  }
+
+  /* Hover lift: 2px on the two card types, only on hover-capable fine pointers. */
+  .dash-kpi,
+  .reveal {
+    transition:
+      opacity var(--dur-base) var(--ease-standard),
+      translate var(--dur-base) var(--ease-standard),
+      transform var(--dur-fast) var(--ease-standard);
+  }
+
+  .patient-row {
+    transition: transform var(--dur-fast) var(--ease-standard);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .dash-kpi:hover,
+    .patient-row:hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  /* Reveals on entry. Hidden only under html.js-motion, only for targets set by js/motion.js.
+     Opacity and translate only: the layout box does not change. */
+  html.js-motion .reveal:not(.is-in) {
+    opacity: 0;
+    translate: 0 var(--motion-reveal-offset);
+  }
+
+  .reveal.is-in {
+    translate: none;
+  }
 }
 
-/* Reduced motion: no movement at all. State changes still happen, but instantly
-   (opacity jumps to its final value, transform is none). Press colour still changes,
-   because it is a state change, not movement. */
+/* Reduced motion: no movement and no keyframes. State changes still happen, instantly.
+   Press colour still changes, because it is a state change, not movement. */
 @media (prefers-reduced-motion: reduce) {
   .motion-route,
   .toast,
   .toast.is-leaving,
   dialog.dialog,
+  .btn,
   .btn-primary,
-  .btn-secondary {
+  .btn-secondary,
+  .sidebar-link,
+  .nav-item,
+  .dash-kpi,
+  .patient-row,
+  .reveal {
     transition: none;
+  }
+
+  .motion-route {
+    animation: none;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation: none;
+  }
+
+  .btn:active:not([aria-disabled="true"]),
+  .sidebar-link:active,
+  .nav-item:active,
+  .dash-kpi:hover,
+  .patient-row:hover {
+    transform: none;
+  }
+
+  .reveal {
+    opacity: 1 !important;
+    translate: none !important;
   }
 
   @starting-style {
@@ -114,5 +263,28 @@
       opacity: 1;
       transform: none;
     }
+  }
+}
+
+/* Print: no motion at all, and every reveal target is visible. css/print.css is not changed. */
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .reveal {
+    opacity: 1 !important;
+    translate: none !important;
+  }
+
+  .btn:active,
+  .sidebar-link:active,
+  .nav-item:active,
+  .dash-kpi:hover,
+  .patient-row:hover {
+    transform: none !important;
   }
 }

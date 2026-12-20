@@ -4,6 +4,7 @@ import { S } from "../strings.js";
 import { el, ageYears, fmtDate, todayISO } from "../lib.js";
 import { latestLabs, nextAppointment } from "../domain.js";
 import * as store from "../store.js";
+import { queryParams } from "../router.js";
 import { frame } from "../data.js";
 import { pageHead, emptyState, field, linkButton } from "../ui.js";
 import { remindersStrip, sexLabel } from "./shared.js";
@@ -53,6 +54,11 @@ function resultsNodes() {
 }
 
 export function patientsScreen() {
+  const q = queryParams().q;
+  if (q !== undefined) {
+    listUi.query = q;
+    listUi.tab = "active";
+  }
   const results = el("div", { class: "patients-results", id: "patients-results", "aria-live": "polite" });
   const refresh = () => results.replaceChildren(...resultsNodes());
 
