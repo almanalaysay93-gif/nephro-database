@@ -136,3 +136,62 @@
     }
   }
 }
+
+/* Shadow the scroll container so wide tables never clip their own shadow. */
+@media screen and (forced-colors: none) {
+  .table-scroll, .dash-table, .month-grid, .dash-calendar-table {
+    min-width: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--table-shadow);
+  }
+
+  .cal-area { padding-inline: var(--space-3); }
+
+  .dash-table, .month-grid {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .dash-table, .dash-cal-week { overflow: hidden; }
+
+  .dash-cal-week, .month-grid th:first-child { border-top-left-radius: var(--radius-md); }
+  .dash-cal-week, .month-grid th:last-child { border-top-right-radius: var(--radius-md); }
+
+  .dash-cal-week, .month-grid th, .dash-table thead, .data-table thead {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-ink);
+  }
+
+  .dash-cal-week span, .data-table th { color: inherit; }
+  .dash-cal-week span, .month-grid th {
+    padding-block: var(--space-2);
+    font-weight: var(--weight-semibold);
+  }
+
+  :is(.dash-table, .data-table) :is(th, td) {
+    padding: var(--space-3) var(--space-2);
+    line-height: var(--leading-sm);
+    border-bottom: 1px solid var(--color-border);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.dash-table, .data-table) tbody tr:last-child td { border-bottom: 0; }
+  :is(.dash-table, .data-table) tbody tr:nth-child(even) {
+    background: var(--color-surface-sunken);
+  }
+
+  @media (max-width: 719px) {
+    .rx-table tbody tr {
+      border: 0;
+      border-radius: 0;
+      margin: 0;
+    }
+    .data-table.rx-table td {
+      border: 0;
+      padding: var(--space-1) 0;
+    }
+  }
+}

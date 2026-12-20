@@ -219,3 +219,9 @@ html[data-theme="dark"] {
     --glass-action: linear-gradient(115deg, var(--color-accent), light-dark(#095a59, #88e7de));
   }
 }
+
+@media screen {
+  :root {
+    --table-shadow: 0 3px 6px rgb(0 37 42 / 9%), 0 12px 24px -6px light-dark(rgb(0 63 69 / 23%), rgb(0 0 0 / 55%));
+  }
+}

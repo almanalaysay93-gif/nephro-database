@@ -266,9 +266,10 @@ function calendarPanel(cal, today, monthIso, onNav) {
       navButton("prev", S.dashboard.prevMonth, "chevronLeft"),
       el("h2", { id: "dash-cal-title", class: "dash-cal-title", text: fmtMonth(monthIso) }),
       navButton("next", S.dashboard.nextMonth, "chevronRight")),
-    el("div", { class: "dash-cal-week", "aria-hidden": "true" },
-      weekdayNames("short").map((n) => el("span", { text: n }))),
-    grid);
+    el("div", { class: "dash-calendar-table" },
+      el("div", { class: "dash-cal-week", "aria-hidden": "true" },
+        weekdayNames("short").map((n) => el("span", { text: n }))),
+      grid));
   const anyVisits = cal.days.some((d) => d.inMonth && d.visitCount > 0);
   if (!anyVisits) panel.append(emptyLine(S.dashboard.calendarEmpty, "#/calendar", S.dashboard.calendarAction));
   return panel;
