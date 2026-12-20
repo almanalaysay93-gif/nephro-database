@@ -1,0 +1,56 @@
+@media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--glass-canvas);
+    pointer-events: none;
+  }
+
+  @supports (color: light-dark(white, black)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .sidebar, .top-bar, .bottom-nav,
+    .dash-kpi, .dash-panel, .dash-cal, .dash-alerts, .dash-today, .dash-agenda,
+    .section, .reminders, .empty, .rx-line {
+      background: var(--glass-sheet);
+      border-color: var(--glass-edge);
+      box-shadow: var(--glass-shadow);
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+    }
+
+    .top-bar, .bottom-nav {
+      background-color: color-mix(in srgb, var(--color-surface) 55%, transparent);
+    }
+
+    /* Long lists share the tint without a separate blur layer per row. */
+    .patient-row, .appt, .draft-history-item {
+      background: var(--glass-sheet);
+    }
+
+    .sidebar-link[aria-current="page"], .btn-primary:not(:hover):not(:active) {
+      background: var(--glass-action);
+      color: var(--color-on-accent);
+      box-shadow: var(--glass-shadow);
+    }
+  }
+
+  .dash-title, .dash-kpi-value {
+    letter-spacing: -0.035em;
+  }
+
+  .dash-kpi-value {
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-bold, 700);
+  }
+
+  .dash-kpi-chip {
+    border-radius: var(--radius-sm);
+  }
+}
+
+/* The sidebar already shows the desktop brand. */
+@media screen and (min-width: 1024px) {
+  :root { --topbar-h: 0px; }
+  .top-bar { display: none; }
+}

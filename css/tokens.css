@@ -199,3 +199,22 @@ html[data-theme="dark"] {
   --color-print-rule: #000000;
   --color-print-watermark: #c8c8c8;
 }
+
+/* Screen glass follows the resolved color scheme, including manual overrides. */
+@media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+  :root, html[data-theme] {
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --glass-canvas:
+      radial-gradient(ellipse at 16% 12%, light-dark(#89e5dc99, #006f7980), transparent 50%),
+      radial-gradient(ellipse at 93% 30%, light-dark(#b6c2ff99, #364e9980), transparent 52%),
+      radial-gradient(ellipse at 60% 110%, light-dark(#8bded580, #085a6180), transparent 55%),
+      light-dark(#edf5fa, #071421);
+    --glass-edge: light-dark(#ffffffd9, #d5faff30);
+    --glass-sheet: linear-gradient(135deg, light-dark(#ffffffe0, #20384ddd), light-dark(#ffffff85, #0d2036ad));
+    --glass-shadow: inset 0 1px var(--glass-edge), 0 8px 28px light-dark(#1c476310, #00000029);
+    --glass-filter: blur(20px) saturate(125%);
+    --glass-action: linear-gradient(115deg, var(--color-accent), light-dark(#175f84, #84caff));
+  }
+}
