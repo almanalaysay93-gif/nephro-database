@@ -54,3 +54,19 @@
   :root { --topbar-h: 0px; }
   .top-bar { display: none; }
 }
+
+@media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+  .dash-title::after {
+    content: "";
+    display: block;
+    width: var(--space-8, 2rem);
+    height: 3px;
+    margin-block: var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--glass-tangerine);
+  }
+
+  .sidebar-link[aria-current="page"] {
+    border-inline-start: 3px solid var(--glass-tangerine);
+  }
+}

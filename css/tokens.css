@@ -208,13 +208,14 @@ html[data-theme="dark"] {
     --radius-lg: 20px;
     --glass-canvas:
       radial-gradient(ellipse at 16% 12%, light-dark(#89e5dc99, #006f7980), transparent 50%),
-      radial-gradient(ellipse at 93% 30%, light-dark(#b6c2ff99, #364e9980), transparent 52%),
+      radial-gradient(ellipse at 93% 30%, light-dark(#f28c2840, #f28c282b), transparent 52%),
       radial-gradient(ellipse at 60% 110%, light-dark(#8bded580, #085a6180), transparent 55%),
-      light-dark(#edf5fa, #071421);
+      light-dark(#f5fbfa, #061b1e);
     --glass-edge: light-dark(#ffffffd9, #d5faff30);
-    --glass-sheet: linear-gradient(135deg, light-dark(#ffffffe0, #20384ddd), light-dark(#ffffff85, #0d2036ad));
+    --glass-sheet: linear-gradient(135deg, light-dark(#ffffffe0, #183b3ddd), light-dark(#ffffff85, #092529b8));
     --glass-shadow: inset 0 1px var(--glass-edge), 0 8px 28px light-dark(#1c476310, #00000029);
     --glass-filter: blur(20px) saturate(125%);
-    --glass-action: linear-gradient(115deg, var(--color-accent), light-dark(#175f84, #84caff));
+    --glass-tangerine: #f28c28;
+    --glass-action: linear-gradient(115deg, var(--color-accent), light-dark(#095a59, #88e7de));
   }
 }
