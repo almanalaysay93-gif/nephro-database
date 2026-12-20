@@ -9,7 +9,7 @@ export const S = {
     mainNavLabel: "Main navigation",
     navPatients: "Patients",
     navAppointments: "Appointments",
-    navAbout: "About",
+    navAbout: "Settings",
   },
   meta: {
     description: "DEMO ONLY. Fictional kidney patient records: labs, medicines, visits and demo prescriptions. No real patient data.",
@@ -24,7 +24,7 @@ export const S = {
       rxDraft: "Prescription draft · Nephro Database (DEMO)",
       rxIssued: "Issued prescription · Nephro Database (DEMO)",
       appointments: "Appointments · Nephro Database (DEMO)",
-      about: "About · Nephro Database (DEMO)",
+      about: "Settings · Nephro Database (DEMO)",
     },
   },
   common: {
@@ -396,7 +396,7 @@ export const S = {
     note: "Reminders show only in this app. Nothing is sent to your phone, email or text messages.",
   },
   about: {
-    title: "About",
+    title: "Settings",
     demoTitle: "What DEMO means",
     demoBody: "This app is a demonstration. Every patient, lab result, medicine, appointment and clinic detail is fictional. A prescription made here is not valid for treatment.",
     storageTitle: "Where the data is kept",
@@ -419,7 +419,7 @@ export const S = {
     navDashboard: "Dashboard",
     navPatients: "Patients",
     navAppointments: "Appointments",
-    navAbout: "About",
+    navAbout: "Settings",
     footerDemo: "DEMO",
     themeGroupAria: "Theme",
     themeLight: "Light",

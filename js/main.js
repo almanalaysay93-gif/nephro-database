@@ -5,7 +5,7 @@ import { S } from "./strings.js";
 import { el, icon } from "./lib.js";
 import * as store from "./store.js";
 import { route, start, refresh, currentIsForm } from "./router.js";
-import { initTheme, mountThemeToggle } from "./theme.js";
+import { initTheme } from "./theme.js";
 import { NephroMotion } from "./motion.js";
 import { patientsScreen } from "./screens/patients.js";
 import { addPatientScreen } from "./screens/addPatient.js";
@@ -92,7 +92,6 @@ function registerRoutes() {
 function boot() {
   initTheme();
   fillStaticText();
-  mountThemeToggle(document.querySelector(".top-inner"));
   buildBottomNav();
   buildSidebar();
   store.load();

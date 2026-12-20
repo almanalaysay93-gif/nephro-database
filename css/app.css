@@ -122,7 +122,6 @@ a {
 }
 
 .theme-toggle {
-  margin-inline-start: auto;
   flex: none;
   min-height: var(--target-min);
   padding-inline: var(--space-3);

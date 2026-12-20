@@ -44,7 +44,7 @@ function applyDomTheme(mode) {
 }
 
 function syncButton() {
-  if (!mountedBtn || !mountedBtn.isConnected) return;
+  if (!mountedBtn) return;
   const dark = effectiveTheme() === "dark";
   mountedBtn.setAttribute("aria-pressed", dark ? "true" : "false");
   mountedBtn.setAttribute("aria-label", dark ? S.shell.themeToLightAria : S.shell.themeToDarkAria);

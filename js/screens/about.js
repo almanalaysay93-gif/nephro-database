@@ -1,4 +1,4 @@
-// About (C-about). Route #/about. Reset to empty sits behind a confirm dialog with the
+// Settings (C-about). Route #/about. Reset to empty sits behind a confirm dialog with the
 // safe choice focused by default (CR-16 family, UX_STATES about reset).
 
 import { S } from "../strings.js";
@@ -7,6 +7,7 @@ import * as store from "../store.js";
 import { frame } from "../data.js";
 import { pageHead, section, openDialog, toast, notice, linkButton } from "../ui.js";
 import { go } from "../router.js";
+import { mountThemeToggle } from "../theme.js";
 
 export function aboutScreen() {
   const errBox = el("div", { class: "summary-box", "aria-live": "polite" });
@@ -33,11 +34,14 @@ export function aboutScreen() {
     });
   }
 
+  const themeActions = el("div", { class: "action-bar" });
+  mountThemeToggle(themeActions);
+
   const node = frame(
     pageHead(S.about.title),
+    section(S.about.themeTitle, el("p", { text: S.about.themeNote }), themeActions),
     section(S.about.demoTitle, el("p", { text: S.about.demoBody })),
     section(S.about.storageTitle, el("p", { text: S.about.storageBody })),
-    section(S.about.themeTitle, el("p", { text: S.about.themeNote })),
     section(S.about.resetTitle,
       el("p", { text: S.about.resetBody }),
       el("div", { class: "action-bar" },
