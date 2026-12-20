@@ -32,7 +32,7 @@ function reduceMotion() {
 }
 
 // Delegate so buttons created on route changes and in dialogs work immediately.
-const controls = "button, .btn, [role=button], input:is([type=submit],[type=button],[type=reset]), .sidebar-link, .nav-item, .dash-day, .chart-tab, summary";
+const controls = "button, .btn, [role=button], input:is([type=submit],[type=button],[type=reset]), a[href], summary";
 const presses = new WeakMap();
 
 function pressControl(event) {
