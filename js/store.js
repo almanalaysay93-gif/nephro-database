@@ -1,5 +1,5 @@
 // Versioned localStorage store. Key nephro-db:v1.
-// Missing key -> empty store, no notice. Invalid JSON or wrong shape/version ->
+// Missing key -> three fictional demo patients, no notice. Invalid JSON or wrong shape/version ->
 // empty store in memory, notice shown, raw value kept under nephro-db:v1:unreadable.
 // The main key is not overwritten on load; the next successful save replaces it.
 
@@ -26,6 +26,18 @@ export function emptyState() {
     prescriptions: [],
     drafts: {},
   };
+}
+
+function demoState() {
+  const patients = [
+    { name: "Demo Patient A", birthDate: "1967-04-12", sex: "female" },
+    { name: "Demo Patient B", birthDate: "1983-09-21", sex: "male" },
+    { name: "Demo Patient C", birthDate: "1975-02-06", sex: "notRecorded" },
+  ].map((person, i) => ({
+    id: `NDB-${String(i + 1).padStart(4, "0")}`, seq: i + 1, archived: false,
+    phone: "", diagnosis: "", ...person,
+  }));
+  return { ...emptyState(), patients, patientSeq: patients.length };
 }
 
 export function serialize(state) {
@@ -58,7 +70,7 @@ function readRaw() {
 
 // Parses the stored value. Returns { state, notice }.
 function parseStored(raw) {
-  if (raw === null) return { state: emptyState(), notice: false };
+  if (raw === null) return { state: demoState(), notice: false };
   try {
     const obj = JSON.parse(raw);
     if (validate(obj)) return { state: obj, notice: false };
