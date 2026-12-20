@@ -1,0 +1,195 @@
+/* Print styles for the issued prescription view. Only the issued document prints;
+   app chrome, buttons and the draft are hidden.
+   Layout: @page margins reserve a band at the top (for the fixed header) and at the
+   bottom (for the fixed footer), so the repeated furniture never overlaps table content
+   on any page. The watermark sits behind the content at low opacity. */
+
+@page {
+  size: A4;
+  margin: 38mm 16mm 30mm 16mm;
+}
+
+@media print {
+  html,
+  body {
+    background: var(--color-print-paper);
+    color: var(--color-print-ink);
+    font-size: 10.5pt;
+  }
+
+  .skip-link,
+  .top-bar,
+  .demo-band,
+  .bottom-nav,
+  .toast-root,
+  .action-bar,
+  .back-link,
+  .btn,
+  .rx-print-hint,
+  dialog,
+  .page-head .back-link,
+  .rx-print-banner {
+    display: none !important;
+  }
+
+  .main {
+    max-width: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .screen {
+    gap: 4mm;
+  }
+
+  /* Fixed furniture repeats on every printed page. Top and bottom offsets sit inside
+     the @page margin bands above, never over the content area. */
+  .print-header,
+  .print-footer {
+    display: flex !important;
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: auto;
+    color: var(--color-print-ink);
+    background: var(--color-print-paper);
+  }
+
+  .print-header {
+    top: -30mm;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 4mm;
+    padding-bottom: 1.5mm;
+    border-bottom: 1px solid var(--color-print-rule);
+    font-size: 8pt;
+  }
+
+  .print-header .print-banner-line {
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 9pt;
+    font-weight: 700;
+  }
+
+  .print-footer {
+    bottom: -22mm;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 4mm;
+    padding-top: 1.5mm;
+    border-top: 1px solid var(--color-print-rule);
+    font-size: 8pt;
+  }
+
+  .print-header p,
+  .print-footer p {
+    margin: 0;
+  }
+
+  /* Watermark: behind the text (z-index -1), low opacity, so every value stays legible.
+     The DEMO line in the header and footer stays solid. */
+  .print-watermark {
+    display: block !important;
+    position: fixed;
+    top: 40%;
+    left: 0;
+    right: 0;
+    z-index: -1;
+    text-align: center;
+    color: var(--color-print-ink);
+    opacity: 0.1;
+    font-size: 40pt;
+    font-weight: 700;
+    line-height: 1.2;
+    transform: rotate(-35deg);
+    pointer-events: none;
+  }
+
+  .print-watermark span {
+    display: block;
+  }
+
+  .rx-doc {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    gap: 3mm;
+    box-shadow: none;
+  }
+
+  .rx-doc-meta dd,
+  .rx-doc-meta dt,
+  .rx-table {
+    color: var(--color-print-ink);
+  }
+
+  .table-scroll {
+    overflow: visible;
+  }
+
+  /* Six labelled columns with fixed widths. Directions takes the remaining width.
+     Words wrap at spaces; break-word only splits a word wider than its column. */
+  .rx-table {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 9pt;
+  }
+
+  .rx-table th,
+  .rx-table td {
+    border: 1px solid var(--color-print-rule);
+    padding: 1.5mm;
+    text-align: left;
+    vertical-align: top;
+    background: transparent;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  .rx-table th:nth-child(1),
+  .rx-table td:nth-child(1) {
+    width: 34mm;
+  }
+
+  .rx-table th:nth-child(2),
+  .rx-table td:nth-child(2) {
+    width: 24mm;
+  }
+
+  .rx-table th:nth-child(3),
+  .rx-table td:nth-child(3) {
+    width: 22mm;
+  }
+
+  .rx-table th:nth-child(4),
+  .rx-table td:nth-child(4) {
+    width: 20mm;
+  }
+
+  .rx-table th:nth-child(5),
+  .rx-table td:nth-child(5) {
+    width: 24mm;
+  }
+
+  .rx-table thead {
+    display: table-header-group;
+  }
+
+  .rx-table tr {
+    break-inside: avoid;
+  }
+
+  .doc-signature {
+    break-inside: avoid;
+    border-top-color: var(--color-print-rule);
+    color: var(--color-print-ink);
+  }
+
+  a {
+    color: var(--color-print-ink);
+    text-decoration: none;
+  }
+}

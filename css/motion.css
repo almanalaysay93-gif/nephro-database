@@ -1,0 +1,118 @@
+/* Motion (Agent 5). Minimal level: BUILD_BRIEF Q9, DESIGN 5.4, TASTE section 6.
+   - Only opacity and transform move. Durations and easing come from tokens in tokens.css
+     (--dur-fast 120ms, --dur-base 180ms, --motion-press 100ms, --ease-standard). No keyframes, no loops,
+     no scroll, parallax or 3D, no blur, no scale.
+   - Entrances use @starting-style (runs once when an element is first rendered), so no
+     JavaScript timers are needed to play them.
+   - Only three moves: route fade (router.js adds .motion-route on route change, not on
+     refresh), dialog open (phone: 16px slide plus fade; desktop: fade), toast enter and
+     exit (fade only). Press feedback is a background colour change on primary buttons.
+   - Scoped to screen media: print gets no motion. The DEMO band and the focusable
+     invalidation banner are never given a motion class.
+   - Focus is never animated: the focus ring appears instantly, and focus moves in the
+     same frame as the route change, not after the fade. */
+
+@media screen {
+  /* Route change: opacity 0 to 1, no translate (DESIGN 5.4). */
+  .motion-route {
+    transition: opacity var(--dur-fast) var(--ease-standard);
+  }
+
+  @starting-style {
+    .motion-route {
+      opacity: 0;
+    }
+  }
+
+  /* Toast enter and exit: opacity only, no slide (CR-8, TASTE A14).
+     Exit: ui.js adds .is-leaving and removes the node after 120 ms. */
+  .toast {
+    transition: opacity var(--dur-fast) var(--ease-standard);
+  }
+
+  @starting-style {
+    .toast {
+      opacity: 0;
+    }
+  }
+
+  .toast.is-leaving {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Dialog and bottom sheet open. Desktop: fade only. Phone (below 720 px): 16px
+     translateY to 0 plus fade (DESIGN 5.4). display and overlay are listed with
+     allow-discrete so the top-layer entry can run; they are not animated. */
+  dialog.dialog {
+    transition:
+      opacity var(--dur-fast) var(--ease-standard),
+      display var(--dur-fast) allow-discrete,
+      overlay var(--dur-fast) allow-discrete;
+  }
+
+  @starting-style {
+    dialog.dialog[open] {
+      opacity: 0;
+    }
+  }
+
+  @media (max-width: 719px) {
+    dialog.dialog {
+      transition:
+        opacity var(--dur-fast) var(--ease-standard),
+        transform var(--dur-base) var(--ease-standard),
+        display var(--dur-fast) allow-discrete,
+        overlay var(--dur-fast) allow-discrete;
+    }
+
+    @starting-style {
+      dialog.dialog[open] {
+        transform: translateY(var(--motion-sheet-offset));
+      }
+    }
+  }
+
+  /* Press feedback on primary controls: background colour only, 100 ms or less.
+     No scale, no shadow change, no bounce. Disabled buttons get no press state. */
+  .btn-primary,
+  .btn-secondary {
+    transition:
+      background-color var(--motion-press) var(--ease-standard),
+      border-color var(--motion-press) var(--ease-standard);
+  }
+
+  .btn-primary:active:not([aria-disabled="true"]) {
+    background: var(--color-primary-active);
+  }
+
+  .btn-secondary:active:not([aria-disabled="true"]) {
+    background: var(--color-surface-sunken);
+  }
+}
+
+/* Reduced motion: no movement at all. State changes still happen, but instantly
+   (opacity jumps to its final value, transform is none). Press colour still changes,
+   because it is a state change, not movement. */
+@media (prefers-reduced-motion: reduce) {
+  .motion-route,
+  .toast,
+  .toast.is-leaving,
+  dialog.dialog,
+  .btn-primary,
+  .btn-secondary {
+    transition: none;
+  }
+
+  @starting-style {
+    .motion-route,
+    .toast {
+      opacity: 1;
+    }
+
+    dialog.dialog[open] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

@@ -1,0 +1,73 @@
+// Boot: load storage, register routes, wire other-tab sync, fill static chrome text.
+// Every visible string comes from strings.js (S); nothing here is hard-coded English.
+
+import { S } from "./strings.js";
+import { el, icon } from "./lib.js";
+import * as store from "./store.js";
+import { route, start, refresh, currentIsForm } from "./router.js";
+import { patientsScreen } from "./screens/patients.js";
+import { addPatientScreen } from "./screens/addPatient.js";
+import { patientScreen } from "./screens/patient.js";
+import { medicineFormScreen } from "./screens/medicine.js";
+import { labHistoryScreen, labFormScreen } from "./screens/lab.js";
+import { draftScreen, issuedScreen } from "./screens/draft.js";
+import { appointmentsScreen, appointmentFormScreen } from "./screens/appointments.js";
+import { aboutScreen } from "./screens/about.js";
+
+function fillStaticText() {
+  document.querySelectorAll("[data-text]").forEach((node) => {
+    const key = node.getAttribute("data-text");
+    const value = key.split(".").reduce((o, k) => (o ? o[k] : undefined), S);
+    if (typeof value === "string") node.textContent = value;
+  });
+  document.querySelectorAll("[data-label]").forEach((node) => {
+    const key = node.getAttribute("data-label");
+    const value = key.split(".").reduce((o, k) => (o ? o[k] : undefined), S);
+    if (typeof value === "string") node.setAttribute("aria-label", value);
+  });
+  const meta = document.querySelector('meta[name="description"]');
+  if (meta) meta.setAttribute("content", S.meta.description);
+}
+
+function buildBottomNav() {
+  const nav = document.getElementById("bottom-nav");
+  if (!nav) return;
+  nav.setAttribute("aria-label", S.app.mainNavLabel);
+  const items = [
+    ["patients", "#/patients", S.app.navPatients, "person"],
+    ["appointments", "#/calendar", S.app.navAppointments, "calendar"],
+    ["about", "#/about", S.app.navAbout, "info"],
+  ];
+  nav.replaceChildren(...items.map(([key, href, label, iconName]) =>
+    el("a", { class: "nav-item", href, "data-nav": key }, icon(iconName), el("span", { class: "nav-label", text: label }))));
+}
+
+function registerRoutes() {
+  route("/patients", patientsScreen);
+  route("/patients/new", addPatientScreen);
+  route("/patient/:id", patientScreen);
+  route("/patient/:id/lab/:test", labHistoryScreen);
+  route("/patient/:id/labs/new", labFormScreen);
+  route("/patient/:id/medicine/new", medicineFormScreen);
+  route("/patient/:id/medicine/:mid/edit", medicineFormScreen);
+  route("/patient/:id/rx/new", draftScreen);
+  route("/rx/:rxId", issuedScreen);
+  route("/calendar", appointmentsScreen);
+  route("/calendar/new", appointmentFormScreen);
+  route("/calendar/edit/:aid", appointmentFormScreen);
+  route("/about", aboutScreen);
+}
+
+function boot() {
+  fillStaticText();
+  buildBottomNav();
+  store.load();
+  registerRoutes();
+  // Other tabs: re-read and re-render, except while a form is open (cannot lose typed values).
+  store.watchOtherTabs(() => {
+    if (!currentIsForm()) refresh();
+  });
+  start(document.getElementById("main"));
+}
+
+boot();
