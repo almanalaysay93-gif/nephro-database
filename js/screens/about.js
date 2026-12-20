@@ -37,7 +37,7 @@ export function aboutScreen() {
     pageHead(S.about.title),
     section(S.about.demoTitle, el("p", { text: S.about.demoBody })),
     section(S.about.storageTitle, el("p", { text: S.about.storageBody })),
-    section(S.about.themeNote, el("p", { class: "muted", text: S.about.themeNote })),
+    section(S.about.themeTitle, el("p", { text: S.about.themeNote })),
     section(S.about.resetTitle,
       el("p", { text: S.about.resetBody }),
       el("div", { class: "action-bar" },

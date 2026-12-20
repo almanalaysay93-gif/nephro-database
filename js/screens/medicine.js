@@ -15,9 +15,10 @@ const ORDER = ["med-name", "med-start", "med-stop"];
 
 // Origin chart tab from the ?from= param (NEPHRO-DESIGN-02-FIX). Missing or unknown means overview.
 // Local copy of the list in patient.js; shared.js is outside this change.
-const ORIGIN_TABS = ["overview", "labs", "medicines", "timeline"];
+const ORIGIN_TABS = ["overview", "labs", "medicines", "dialysis", "timeline"];
 function originTab(q) {
-  return ORIGIN_TABS.includes(q.from) ? q.from : "overview";
+  const raw = q.from === "medications" ? "medicines" : q.from;
+  return ORIGIN_TABS.includes(raw) ? raw : "overview";
 }
 
 function check(id, v) {

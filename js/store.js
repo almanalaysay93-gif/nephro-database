@@ -19,11 +19,15 @@ export function emptyState() {
     medicineSeq: 0,
     apptSeq: 0,
     rxSeq: 0,
+    dialysisSeq: 0,
+    vitalSeq: 0,
     patients: [],
     labs: [],
     medicines: [],
     appointments: [],
     prescriptions: [],
+    dialysisDrafts: [],
+    vitals: [],
     drafts: {},
   };
 }
@@ -35,7 +39,7 @@ function demoState() {
     { name: "Demo Patient C", birthDate: "1975-02-06", sex: "notRecorded" },
   ].map((person, i) => ({
     id: `NDB-${String(i + 1).padStart(4, "0")}`, seq: i + 1, archived: false,
-    phone: "", diagnosis: "", ...person,
+    phone: "", diagnosis: "", allergies: "", modality: "", modalityNote: "", ...person,
   }));
   return { ...emptyState(), patients, patientSeq: patients.length };
 }
@@ -51,9 +55,31 @@ function validate(obj) {
   if (!obj.drafts || typeof obj.drafts !== "object" || Array.isArray(obj.drafts)) return false;
   const seqs = ["patientSeq", "labSeq", "medicineSeq", "apptSeq", "rxSeq"];
   if (!seqs.every((k) => Number.isInteger(obj[k]) && obj[k] >= 0)) return false;
+  // Backward-compatible optional collections added in NEPHRO-CHART-02.
+  if (obj.dialysisDrafts !== undefined && !Array.isArray(obj.dialysisDrafts)) return false;
+  if (obj.vitals !== undefined && !Array.isArray(obj.vitals)) return false;
+  if (obj.dialysisSeq !== undefined && (!Number.isInteger(obj.dialysisSeq) || obj.dialysisSeq < 0)) return false;
+  if (obj.vitalSeq !== undefined && (!Number.isInteger(obj.vitalSeq) || obj.vitalSeq < 0)) return false;
   // A stored issued record with zero lines is treated as corrupt (UX_STATES C9).
   if (obj.prescriptions.some((rx) => !rx || !Array.isArray(rx.lines) || rx.lines.length === 0)) return false;
   return true;
+}
+
+function normalizeState(obj) {
+  return {
+    ...emptyState(),
+    ...obj,
+    dialysisSeq: obj.dialysisSeq ?? 0,
+    vitalSeq: obj.vitalSeq ?? 0,
+    dialysisDrafts: Array.isArray(obj.dialysisDrafts) ? obj.dialysisDrafts : [],
+    vitals: Array.isArray(obj.vitals) ? obj.vitals : [],
+    patients: obj.patients.map((p) => ({
+      allergies: "",
+      modality: "",
+      modalityNote: "",
+      ...p,
+    })),
+  };
 }
 
 let state = emptyState();
@@ -73,7 +99,7 @@ function parseStored(raw) {
   if (raw === null) return { state: demoState(), notice: false };
   try {
     const obj = JSON.parse(raw);
-    if (validate(obj)) return { state: obj, notice: false };
+    if (validate(obj)) return { state: normalizeState(obj), notice: false };
   } catch (err) {
     // fall through to the unreadable path
   }

@@ -94,6 +94,9 @@ export function addPatientScreen() {
       sex: values.sex,
       phone: values.phone,
       diagnosis: diagInput.value.trim(),
+      allergies: "",
+      modality: "",
+      modalityNote: "",
     };
     let newId = null;
     try {

@@ -1,13 +1,34 @@
-// Patient detail (C3-C7). Route #/patient/:id. Archived records are read-only (CR-15).
+// Patient chart (C3-C7). Route #/patient/:id[?tab=overview|labs|medicines|dialysis|timeline].
+// Archived records are read-only (CR-15).
 
 import { S } from "../strings.js";
-import { el, todayISO, fmtDate, ageYears, icon, isISODate } from "../lib.js";
+import { el, todayISO, fmtDate, ageYears, icon, isISODate, formatNumber } from "../lib.js";
 import * as store from "../store.js";
 import { frame, mutate } from "../data.js";
-import { activeMedicines, flagFor, flagText, latestLabs, lastPrescription, nextAppointment, patientById, timelineFor } from "../domain.js";
+import {
+  LAB_CATEGORIES,
+  activeMedicines,
+  dialysisDraftsFor,
+  labContextLabel,
+  lastPrescription,
+  latestDialysisDraft,
+  latestLabs,
+  modalityLabel,
+  nextAppointment,
+  patientById,
+  timelineFor,
+  vitalsFor,
+} from "../domain.js";
 import { pageHead, section, badge, notice, linkButton, openDialog, toast } from "../ui.js";
-import { refresh, currentPathIs, go, queryParams } from "../router.js";
+import { refresh, currentPathIs, queryParams } from "../router.js";
 import { sexLabel } from "./shared.js";
+
+const TABS = ["overview", "labs", "medicines", "dialysis", "timeline"];
+
+function normalizeTab(raw) {
+  const key = raw === "medications" ? "medicines" : raw;
+  return TABS.includes(key) ? key : "overview";
+}
 
 function mutateIfHere(id, fn) {
   mutate(fn);
@@ -28,53 +49,63 @@ function setMedicineStop(id, medicineId, stopValue) {
   });
 }
 
-function overviewList(title, items) {
-  const limit = 4;
-  const first = el("ul", { class: "card-list" }, items.slice(0, limit));
-  if (items.length <= limit) return first;
-  const label = "+" + S.patient.moreCount(items.length - limit);
-  return [first, el("details", {},
-    el("summary", { class: "card-more", "aria-label": `${label}: ${title}` }, label),
-    el("ul", { class: "card-list" }, items.slice(limit)))];
+function summaryRow(label, value, action = null) {
+  return el("div", { class: "summary-row" },
+    el("dt", { class: "summary-key", text: label }),
+    el("dd", { class: "summary-value" }, value),
+    action ? el("dd", { class: "summary-action" }, action) : null);
 }
 
-function labCard(state, p) {
+function viewAll(href, text, label) {
+  return el("a", { class: "summary-link", href, "aria-label": label }, text, icon("chevronRight"));
+}
+
+function mutedOrText(val) {
+  return val ? el("span", { text: val }) : el("span", { class: "muted", text: S.patient.overview.notRecorded });
+}
+
+function fmtSavedStamp(iso) {
+  if (!iso) return S.patient.overview.notRecorded;
+  const datePart = iso.slice(0, 10);
+  const timePart = iso.slice(11, 16);
+  return isISODate(datePart) ? `${fmtDate(datePart)}${timePart ? ` ${timePart}` : ""}` : iso;
+}
+
+// ---- Labs tab ---------------------------------------------------------------
+
+function labRowItem(p, test, lab, fromTab) {
+  const unit = lab.unit || test.unit || "";
+  const ctx = labContextLabel(lab.context);
+  const metaParts = [];
+  if (ctx) metaParts.push(ctx);
+  if (lab.referenceRange) metaParts.push(`${S.lab.colRange}: ${lab.referenceRange}`);
+  return el("li", { class: "card-row" },
+    el("a", { class: "card-link", href: `#/patient/${p.id}/lab/${test.key}?from=${fromTab}` },
+      el("span", { class: "row-name", text: test.name }),
+      el("span", { class: "row-value" }, `${formatNumber(lab.value)} `, unit ? el("span", { class: "unit", text: unit }) : null),
+      metaParts.length ? el("span", { class: "row-meta", text: metaParts.join(" · ") }) : null),
+    el("span", { class: "row-aside" },
+      el("time", { class: "row-meta", datetime: lab.date, text: fmtDate(lab.date) })));
+}
+
+function labsTabContent(state, p) {
   const rows = latestLabs(state, p.id);
-  const body = rows.length
-    ? overviewList(S.patient.latestLabs, rows.map(({ test, lab }) => {
-      const flag = flagFor(lab.value, test);
-      return el("li", { class: "card-row" },
-        el("a", { class: "card-link", href: `#/patient/${p.id}/lab/${test.key}?from=labs` },
-          el("span", { class: "row-name", text: test.name }),
-          el("span", { class: "row-value" }, `${lab.value} `, el("span", { class: "unit", text: lab.unit }))),
-        el("span", { class: "row-aside" },
-          badge(flagText(flag), flag === "within" ? "ok" : "flag", flag === "within" ? "check" : "warning"),
-          el("time", { datetime: lab.date, text: fmtDate(lab.date) })));
+  if (!rows.length) {
+    return section(S.patient.latestLabs, el("p", { class: "muted", text: S.patient.noLabs }));
+  }
+  const groups = LAB_CATEGORIES
+    .map((cat) => ({
+      cat,
+      items: rows.filter(({ test }) => test.category === cat.key),
     }))
-    : el("p", { class: "muted", text: S.patient.noLabs });
-  return section(S.patient.latestLabs, body);
+    .filter((g) => g.items.length > 0);
+
+  return el("div", { class: "screen" },
+    groups.map((g) => section(g.cat.name,
+      el("ul", { class: "card-list" }, g.items.map(({ test, lab }) => labRowItem(p, test, lab, "labs"))))));
 }
 
-function medicinesCard(state, p, today, archived) {
-  const meds = activeMedicines(state, p.id, today);
-  const body = meds.length
-    ? overviewList(S.patient.currentMedicines, meds.map((m) => el("li", { class: "card-row" },
-      el("div", { class: "card-main" },
-        el("span", { class: "row-name", text: m.name }),
-        el("span", { class: "row-meta", text: [m.strength, m.dose, m.frequency, m.route].filter(Boolean).join(" · ") || S.rx.fieldNotEntered }),
-        el("span", { class: "row-meta", text: `${S.rx.colDirections}: ${m.directions || S.rx.fieldNotEntered}` })),
-      archived ? null : el("div", { class: "card-actions" },
-        linkButton(`#/patient/${p.id}/medicine/${m.id}/edit?from=medicines`, S.patient.editMedicine, "secondary", { "aria-label": `${S.patient.editMedicine}: ${m.name}` }),
-        el("button", {
-          type: "button",
-          class: "btn btn-secondary",
-          "aria-label": `${S.patient.stopMedicine}: ${m.name}`,
-          onclick: () => confirmStop(p, m),
-        }, S.patient.stopMedicine)))))
-    : el("p", { class: "muted", text: S.patient.noMedicines });
-  return section(S.patient.currentMedicines, body,
-    archived ? null : el("p", { class: "card-foot" }, linkButton(`#/patient/${p.id}/medicine/new?from=medicines`, S.patient.addMedicine, "secondary")));
-}
+// ---- Medications tab --------------------------------------------------------
 
 function confirmStop(p, m) {
   const previous = m.stop || "";
@@ -88,7 +119,6 @@ function confirmStop(p, m) {
         label: S.medicineForm.stopConfirm,
         variant: "destructive",
         onClick: () => {
-          // D-19(b): a stop date earlier than the start date is a validation error.
           if (m.start && isISODate(m.start) && today < m.start) {
             toast(S.medicineForm.errStopBeforeStart);
             return;
@@ -101,16 +131,165 @@ function confirmStop(p, m) {
   });
 }
 
+function medicinesTabContent(state, p, today, archived) {
+  const meds = activeMedicines(state, p.id, today);
+  const medBody = meds.length
+    ? el("ul", { class: "card-list" }, meds.map((m) => el("li", { class: "card-row" },
+      el("div", { class: "card-main" },
+        el("span", { class: "row-name", text: m.name }),
+        el("span", { class: "row-meta", text: [m.strength, m.dose, m.frequency, m.route].filter(Boolean).join(" · ") || S.rx.fieldNotEntered }),
+        el("span", { class: "row-meta", text: `${S.rx.colDirections}: ${m.directions || S.rx.fieldNotEntered}` })),
+      archived ? null : el("div", { class: "card-actions" },
+        linkButton(`#/patient/${p.id}/medicine/${m.id}/edit?from=medicines`, S.patient.editMedicine, "secondary", { "aria-label": `${S.patient.editMedicine}: ${m.name}` }),
+        el("button", {
+          type: "button",
+          class: "btn btn-secondary",
+          "aria-label": `${S.patient.stopMedicine}: ${m.name}`,
+          onclick: () => confirmStop(p, m),
+        }, S.patient.stopMedicine)))))
+    : el("p", { class: "muted", text: S.patient.noMedicines });
+
+  const issuedList = state.prescriptions
+    .filter((rx) => rx.patientId === p.id)
+    .slice()
+    .reverse();
+
+  const rxBody = issuedList.length
+    ? el("ul", { class: "card-list" }, issuedList.map((rx) => el("li", { class: "card-row" },
+      el("a", { class: "card-link", href: `#/rx/${rx.id}` },
+        el("span", { class: "row-name", text: S.rx.number(rx.id) }),
+        el("span", { class: "row-meta", text: S.patient.rxLine(fmtDate(rx.issuedDate), S.patient.rxIssued) })),
+      el("span", { class: "row-aside" }, badge(S.patient.rxIssued, "ok", "lock")))))
+    : el("p", { class: "muted", text: S.patient.noPrescription });
+
+  return el("div", { class: "screen" },
+    section(S.patient.currentMedicines, medBody),
+    section(S.patient.rxSectionTitle,
+      rxBody,
+      archived ? null : el("p", { class: "card-foot" },
+        linkButton(`#/patient/${p.id}/rx/new`, S.patient.newPrescription, "secondary"))));
+}
+
+// ---- Dialysis tab -----------------------------------------------------------
+
+function dialysisModalityLabel(d) {
+  if (d.modality === "hd") return S.dialysis.modalityHd;
+  if (d.pdSubtype === "capd") return S.dialysis.modalityCapd;
+  if (d.pdSubtype === "apd") return S.dialysis.modalityApd;
+  return d.modality.toUpperCase();
+}
+
+function dialysisFieldRows(d) {
+  const f = d.fields || {};
+  const rows = [];
+  if (d.modality === "hd") {
+    const pairs = [
+      [S.dialysis.hd.schedule, f.schedule],
+      [S.dialysis.hd.duration, f.duration],
+      [S.dialysis.hd.access, f.access],
+      [S.dialysis.hd.dialyzer, f.dialyzer],
+      [S.dialysis.hd.bloodFlow, f.bloodFlow],
+      [S.dialysis.hd.dialysateFlow, f.dialysateFlow],
+      [S.dialysis.hd.dialysateComposition, f.dialysateComposition],
+      [S.dialysis.hd.dialysateTemp, f.dialysateTemp],
+      [S.dialysis.hd.targetWeight, f.targetWeight],
+      [S.dialysis.hd.ufInstructions, f.ufInstructions],
+      [S.dialysis.hd.anticoagulationLegend, f.anticoagulationNone ? S.dialysis.hd.explicitNoneValue : f.anticoagulationDetails],
+    ];
+    for (const [label, val] of pairs) rows.push([label, val]);
+  } else if (d.pdSubtype === "capd") {
+    const pairs = [
+      [S.dialysis.capd.exchangeSchedule, f.exchangeSchedule],
+      [S.dialysis.capd.solutionStrength, f.solutionStrength],
+      [S.dialysis.capd.fillVolume, f.fillVolume],
+      [S.dialysis.capd.dwellTime, f.dwellTime],
+      [S.dialysis.capd.overnightLegend, f.overnightDwellNone ? S.dialysis.capd.explicitNoneValue : f.overnightDwellDetails],
+    ];
+    for (const [label, val] of pairs) rows.push([label, val]);
+  } else {
+    const pairs = [
+      [S.dialysis.apd.duration, f.duration],
+      [S.dialysis.apd.cycles, f.cycles],
+      [S.dialysis.apd.fillVolume, f.fillVolume],
+      [S.dialysis.apd.totalVolume, f.totalVolume],
+      [S.dialysis.apd.solution, f.solution],
+      [S.dialysis.apd.lastFillLegend, f.lastFillNone ? S.dialysis.apd.explicitNoneValue : f.lastFillDetails],
+      [S.dialysis.apd.daytimeExchange, f.daytimeExchange],
+      [S.dialysis.apd.tidalSettings, f.tidalSettings],
+    ];
+    for (const [label, val] of pairs) rows.push([label, val]);
+  }
+  if (d.note) rows.push([S.dialysis.note, d.note]);
+  return rows;
+}
+
+function renderDraftSummaryList(d) {
+  const rows = [
+    summaryRow(S.dialysis.versionLabel, S.dialysis.versionNumber(d.version)),
+    summaryRow(S.dialysis.effectiveDate, fmtDate(d.effectiveDate)),
+    summaryRow(S.dialysis.savedAt, fmtSavedStamp(d.savedAt)),
+    ...dialysisFieldRows(d).map(([k, v]) => summaryRow(k, mutedOrText(v))),
+  ];
+  if (d.modality === "pd") {
+    rows.splice(1, 0, summaryRow(S.dialysis.pdSubtypeLegend, dialysisModalityLabel(d)));
+  }
+  return el("dl", { class: "summary-list" }, rows);
+}
+
+function dialysisModalityCard(titleText, emptyText, drafts) {
+  if (!drafts.length) {
+    return section(titleText, el("p", { class: "muted", text: emptyText }));
+  }
+  const latest = drafts[0];
+  const prior = drafts.slice(1);
+  const historyNode = prior.length
+    ? el("details", { class: "draft-history-details" },
+      el("summary", { class: "draft-history-summary" }, `${S.dialysis.historyTitle} (${prior.length})`),
+      el("div", { class: "draft-history-list" }, prior.map((old) =>
+        el("article", { class: "draft-history-item" },
+          el("div", { class: "section-head" },
+            el("h3", { class: "row-name", text: `${dialysisModalityLabel(old)} · ${S.dialysis.versionNumber(old.version)}` }),
+            badge(S.dialysis.draftBadge, "draft", "edit")),
+          renderDraftSummaryList(old)))))
+    : el("p", { class: "muted", text: S.dialysis.historyEmpty });
+
+  return section(titleText,
+    el("div", { class: "section-head" },
+      badge(S.dialysis.draftBadge, "draft", "edit"),
+      el("span", { class: "row-meta", text: `${S.dialysis.versionNumber(latest.version)} · ${S.dialysis.effectiveDate}: ${fmtDate(latest.effectiveDate)}` })),
+    renderDraftSummaryList(latest),
+    historyNode);
+}
+
+function dialysisTabContent(state, p) {
+  const hdDrafts = dialysisDraftsFor(state, p.id, "hd");
+  const pdDrafts = dialysisDraftsFor(state, p.id, "pd");
+  return el("div", { class: "screen" },
+    notice(S.dialysis.safetyBanner, { kind: "warn" }),
+    dialysisModalityCard(S.dialysis.latestHdTitle, S.dialysis.noHdDraft, hdDrafts),
+    dialysisModalityCard(S.dialysis.latestPdTitle, S.dialysis.noPdDraft, pdDrafts));
+}
+
+// ---- Timeline tab -----------------------------------------------------------
+
 function timelineText(ev) {
   switch (ev.kind) {
     case "lab":
-      return `${S.patient.eventLab}: ${ev.test ? ev.test.name : ev.lab.test} ${ev.lab.value} ${ev.lab.unit}`;
+      return `${S.patient.eventLab}: ${ev.test ? ev.test.name : ev.lab.test} ${formatNumber(ev.lab.value)} ${ev.lab.unit || ""}`.trim();
     case "medStart":
       return `${S.patient.eventMedicineStarted}: ${ev.medicine.name}`;
     case "medStop":
       return `${S.patient.eventMedicineStopped}: ${ev.medicine.name}`;
     case "rx":
       return `${S.patient.eventPrescription}: ${S.rx.number(ev.rx.id)}`;
+    case "dialysisDraft":
+      return `${S.patient.eventDialysisDraft}: ${dialysisModalityLabel(ev.draft)} ${S.dialysis.versionNumber(ev.draft.version)}`;
+    case "vital": {
+      const parts = [];
+      if (ev.vital.systolic != null && ev.vital.diastolic != null) parts.push(`${ev.vital.systolic}/${ev.vital.diastolic} mmHg`);
+      if (ev.vital.weight != null) parts.push(`${formatNumber(ev.vital.weight)} kg`);
+      return `${S.patient.eventVital}${parts.length ? `: ${parts.join(" · ")}` : ""}`;
+    }
     case "visit":
       return `${S.patient.eventVisit}${ev.appointment.reason ? `: ${ev.appointment.reason}` : ""}`;
     default:
@@ -122,7 +301,10 @@ function timelineCard(state, p) {
   const events = timelineFor(state, p.id);
   const body = events.length
     ? el("ol", { class: "timeline" }, events.map((ev) => {
-      const href = ev.kind === "rx" ? `#/rx/${ev.rx.id}` : ev.kind === "lab" ? `#/patient/${p.id}/lab/${ev.lab.test}` : null;
+      let href = null;
+      if (ev.kind === "rx") href = `#/rx/${ev.rx.id}`;
+      else if (ev.kind === "lab") href = `#/patient/${p.id}/lab/${ev.lab.test}?from=timeline`;
+      else if (ev.kind === "dialysisDraft") href = `#/patient/${p.id}?tab=dialysis`;
       const text = timelineText(ev);
       return el("li", { class: `timeline-item timeline-${ev.kind}` },
         el("time", { datetime: ev.date, class: "timeline-date", text: fmtDate(ev.date) }),
@@ -132,9 +314,7 @@ function timelineCard(state, p) {
   return section(S.patient.timelineTitle, el("p", { class: "muted", text: S.patient.timelineNote }), body);
 }
 
-// NEPHRO-DESIGN-02: chart sections, one tap from the overview. The tab lives in the hash
-// query (?tab=) so browser Back returns to the previous section.
-const TABS = ["overview", "labs", "medicines", "timeline"];
+// ---- Chart Tabs & Overview --------------------------------------------------
 
 function chartTabs(p, active) {
   return el("nav", { class: "chart-tabs", "aria-label": S.patient.tabsLabel },
@@ -144,88 +324,6 @@ function chartTabs(p, active) {
       "aria-current": t === active ? "true" : null,
       "data-tab": t,
     }, S.patient.tabs[t])));
-}
-
-function summaryRow(label, value, action) {
-  return el("div", { class: "summary-row" },
-    el("dt", { class: "summary-key", text: label }),
-    el("dd", { class: "summary-value" }, value),
-    action ? el("dd", { class: "summary-action" }, action) : null);
-}
-
-function viewAll(href, text, label) {
-  return el("a", { class: "summary-link", href, "aria-label": label }, text, icon("chevronRight"));
-}
-
-function overviewCard(state, p, today) {
-  const labs = latestLabs(state, p.id);
-  const meds = activeMedicines(state, p.id, today);
-  const rx = lastPrescription(state, p.id);
-  const next = nextAppointment(state, p.id, today);
-  const base = `#/patient/${p.id}`;
-
-  const labValue = labs.length
-    ? el("ul", { class: "summary-items" }, labs.slice(0, 3).map(({ test, lab }) => {
-      const flag = flagFor(lab.value, test);
-      return el("li", { class: "summary-lab" },
-        el("span", { class: "summary-lab-main" },
-          el("span", { class: "row-name", text: test.name }),
-          el("span", { class: "row-value" }, `${lab.value} `, el("span", { class: "unit", text: lab.unit })),
-          el("time", { class: "row-meta", datetime: lab.date, text: fmtDate(lab.date) })),
-        badge(flagText(flag), flag === "within" ? "ok" : "flag", flag === "within" ? "check" : "warning"));
-    }), labs.length > 3 ? el("li", { class: "summary-sub", text: "+" + S.patient.moreCount(labs.length - 3) }) : null)
-    : el("span", { class: "muted", text: S.patient.noLabs });
-
-  const medValue = meds.length
-    ? el("ul", { class: "summary-items" },
-      el("li", { class: "summary-sub", text: S.patient.activeCount(meds.length) }),
-      meds.slice(0, 3).map((m) => el("li", { class: "summary-item" },
-        el("span", { class: "row-name", text: m.name }),
-        el("span", { class: "row-meta", text: [m.strength, m.frequency].filter(Boolean).join(" · ") || S.rx.fieldNotEntered }))),
-      meds.length > 3 ? el("li", { class: "summary-sub", text: "+" + S.patient.moreCount(meds.length - 3) }) : null)
-    : el("span", { class: "muted", text: S.patient.noMedicines });
-
-  const rxValue = rx
-    ? el("a", { class: "card-link", href: `#/rx/${rx.id}` },
-      el("span", { class: "row-name", text: S.rx.number(rx.id) }),
-      el("span", { class: "row-meta", text: S.patient.rxLine(fmtDate(rx.issuedDate), S.patient.rxIssued) }))
-    : el("span", { class: "muted", text: S.patient.noPrescription });
-
-  const visitValue = next
-    ? el("span", { class: "card-main" },
-      el("span", { class: "row-name", text: `${fmtDate(next.date)}${next.time ? ` · ${next.time}` : ""}` }),
-      el("span", { class: "row-meta", text: next.reason || S.appointments.title }))
-    : el("span", { class: "muted", text: S.patient.noVisit });
-
-  return el("section", { class: "section overview", "aria-labelledby": "overview-title" },
-    el("h2", { class: "section-title", id: "overview-title", text: S.patient.overviewTitle }),
-    el("dl", { class: "summary-list" },
-      summaryRow(S.patient.latestLabs, labValue,
-        labs.length ? viewAll(`${base}?tab=labs`, S.patient.viewAll, S.patient.viewAllLabel(S.patient.latestLabs)) : null),
-      summaryRow(S.patient.currentMedicines, medValue,
-        meds.length ? viewAll(`${base}?tab=medicines`, S.patient.viewAll, S.patient.viewAllLabel(S.patient.currentMedicines)) : null),
-      summaryRow(S.patient.lastPrescription, rxValue, null),
-      summaryRow(S.patient.nextVisit, visitValue,
-        viewAll("#/calendar", S.patient.openCalendar, S.patient.openCalendar))),
-    el("p", { class: "card-foot" },
-      viewAll(`${base}?tab=timeline`, S.patient.openTimeline, S.patient.openTimeline)));
-}
-
-function moreDialog(p) {
-  const archivedNow = Boolean(p.archived);
-  openDialog({
-    title: S.patient.more,
-    body: el("p", { text: p.name }),
-    actions: [
-      { label: S.patient.addAppointment, variant: "secondary", onClick: () => go(`/calendar/new?patient=${encodeURIComponent(p.id)}`) },
-      {
-        label: archivedNow ? S.patient.restore : S.patient.archive,
-        variant: "secondary",
-        onClick: () => archiveDialog(p, archivedNow),
-      },
-      { label: S.common.close, variant: "secondary", safe: true },
-    ],
-  });
 }
 
 function archiveDialog(p, archivedNow) {
@@ -264,6 +362,167 @@ function archiveDialog(p, archivedNow) {
   });
 }
 
+function overviewCardHead(titleText, actionNode = null) {
+  return el("div", { class: "section-head" },
+    el("h2", { class: "section-title", text: titleText }),
+    actionNode);
+}
+
+function overviewGrid(state, p, today, archived) {
+  const ov = S.patient.overview;
+  const age = ageYears(p.birthDate, today);
+  const base = `#/patient/${p.id}`;
+
+  // 1. Identity & Diagnosis
+  const identityCard = el("section", { class: "section overview-card overview-card-full" },
+    overviewCardHead(ov.identityTitle,
+      archived ? null : linkButton(`${base}/edit`, S.patient.editClinicalSummary, "secondary")),
+    el("dl", { class: "summary-list" },
+      summaryRow(ov.idLabel, p.id),
+      summaryRow(ov.dobLabel, fmtDate(p.birthDate)),
+      summaryRow(ov.ageSexLabel, S.patients.rowMeta(age, sexLabel(p.sex))),
+      summaryRow(ov.phoneLabel, mutedOrText(p.phone)),
+      summaryRow(ov.diagnosisLabel, mutedOrText(p.diagnosis))));
+
+  // 2. Allergies
+  const allergiesCard = el("section", { class: "section overview-card" },
+    overviewCardHead(ov.allergiesTitle),
+    p.allergies ? el("p", { text: p.allergies }) : el("p", { class: "muted", text: ov.notRecorded }));
+
+  // 3. Modality
+  const modalityCard = el("section", { class: "section overview-card" },
+    overviewCardHead(ov.modalityTitle),
+    el("dl", { class: "summary-list" },
+      summaryRow(ov.modalityLabel, p.modality ? modalityLabel(p.modality) : mutedOrText("")),
+      summaryRow(ov.modalityNoteLabel, mutedOrText(p.modalityNote))));
+
+  // 4. Recent Labs & Trends
+  const labs = latestLabs(state, p.id);
+  const labsBody = labs.length
+    ? el("ul", { class: "card-list" }, labs.slice(0, 4).map(({ test, lab }) => labRowItem(p, test, lab, "overview")))
+    : el("p", { class: "muted", text: S.patient.noLabs });
+  const labsCard = el("section", { class: "section overview-card" },
+    overviewCardHead(ov.labsTitle, labs.length ? viewAll(`${base}?tab=labs`, S.patient.viewAll, S.patient.viewAllLabel(ov.labsTitle)) : null),
+    labsBody);
+
+  // 5. BP & Weight
+  const vitals = vitalsFor(state, p.id);
+  const latestBp = vitals.find((v) => v.systolic != null && v.diastolic != null) || null;
+  const latestWt = vitals.find((v) => v.weight != null) || null;
+  const latestDryWt = vitals.find((v) => v.dryWeight != null) || null;
+
+  const formatVitalMeta = (v) => {
+    const parts = [fmtDate(v.date)];
+    const ctx = labContextLabel(v.context);
+    if (ctx) parts.push(ctx);
+    return parts.join(" · ");
+  };
+
+  const bpDisplay = latestBp
+    ? el("span", { class: "card-main" },
+      el("span", { class: "row-name", text: `${latestBp.systolic}/${latestBp.diastolic} mmHg` }),
+      el("span", { class: "row-meta", text: formatVitalMeta(latestBp) }))
+    : mutedOrText("");
+
+  const wtDisplay = latestWt
+    ? el("span", { class: "card-main" },
+      el("span", { class: "row-name", text: `${formatNumber(latestWt.weight)} kg` }),
+      el("span", { class: "row-meta", text: formatVitalMeta(latestWt) }))
+    : mutedOrText("");
+
+  const dryWtDisplay = latestDryWt
+    ? `${formatNumber(latestDryWt.dryWeight)} kg`
+    : mutedOrText("");
+
+  const vitalsCard = el("section", { class: "section overview-card" },
+    overviewCardHead(ov.vitalsTitle,
+      archived ? null : linkButton(`${base}/vitals/new`, S.patient.recordVitals, "secondary")),
+    el("dl", { class: "summary-list" },
+      summaryRow(ov.bpLabel, bpDisplay),
+      summaryRow(ov.weightLabel, wtDisplay),
+      summaryRow(ov.dryWeightLabel, dryWtDisplay)));
+
+  // 6. Active Treatment (Meds + Issued Rx + Dialysis draft summary)
+  const meds = activeMedicines(state, p.id, today);
+  const rx = lastPrescription(state, p.id);
+  const hdLatest = latestDialysisDraft(state, p.id, "hd");
+  const pdLatest = latestDialysisDraft(state, p.id, "pd");
+
+  const medValue = meds.length
+    ? el("ul", { class: "summary-items" },
+      el("li", { class: "summary-sub", text: S.patient.activeCount(meds.length) }),
+      meds.slice(0, 3).map((m) => el("li", { class: "summary-item" },
+        el("span", { class: "row-name", text: m.name }),
+        el("span", { class: "row-meta", text: [m.strength, m.frequency].filter(Boolean).join(" · ") || S.rx.fieldNotEntered }))),
+      meds.length > 3 ? el("li", { class: "summary-sub", text: S.patient.additionalCount(meds.length - 3) }) : null)
+    : el("span", { class: "muted", text: S.patient.noMedicines });
+
+  const rxValue = rx
+    ? el("a", { class: "card-link", href: `#/rx/${rx.id}` },
+      el("span", { class: "row-name", text: S.rx.number(rx.id) }),
+      el("span", { class: "row-meta", text: S.patient.rxLine(fmtDate(rx.issuedDate), S.patient.rxIssued) }))
+    : el("span", { class: "muted", text: S.patient.noPrescription });
+
+  const dialysisSummaries = [hdLatest, pdLatest].filter(Boolean);
+  const dialysisValue = dialysisSummaries.length
+    ? el("ul", { class: "summary-items" }, dialysisSummaries.map((d) =>
+      el("li", { class: "summary-item" },
+        badge(S.dialysis.draftBadge, "draft", "edit"),
+        el("a", { class: "card-link", href: `${base}?tab=dialysis` },
+          `${dialysisModalityLabel(d)} · ${S.dialysis.versionNumber(d.version)} (${fmtDate(d.effectiveDate)})`))))
+    : el("span", { class: "muted", text: ov.noDialysis });
+
+  const treatmentCard = el("section", { class: "section overview-card" },
+    overviewCardHead(ov.treatmentTitle),
+    el("dl", { class: "summary-list" },
+      summaryRow(ov.medsSubLabel, medValue,
+        meds.length ? viewAll(`${base}?tab=medicines`, S.patient.viewAll, S.patient.viewAllLabel(ov.medsSubLabel)) : null),
+      summaryRow(ov.rxSubLabel, rxValue),
+      summaryRow(ov.dialysisSubLabel, dialysisValue,
+        dialysisSummaries.length ? viewAll(`${base}?tab=dialysis`, S.patient.viewAll, S.patient.viewAllLabel(ov.dialysisSubLabel)) : null)));
+
+  // 7. Follow-up
+  const next = nextAppointment(state, p.id, today);
+  const visitValue = next
+    ? el("span", { class: "card-main" },
+      el("span", { class: "row-name", text: `${fmtDate(next.date)}${next.time ? ` · ${next.time}` : ""}` }),
+      el("span", { class: "row-meta", text: next.reason || S.appointments.title }))
+    : el("span", { class: "muted", text: S.patient.noVisit });
+
+  const followUpCard = el("section", { class: "section overview-card" },
+    overviewCardHead(ov.followUpTitle,
+      archived ? null : linkButton(`#/calendar/new?patient=${encodeURIComponent(p.id)}`, S.patient.addAppointment, "secondary")),
+    visitValue,
+    el("p", { class: "card-foot" },
+      viewAll("#/calendar", S.patient.openCalendar, S.patient.openCalendar),
+      " · ",
+      viewAll(`${base}?tab=timeline`, S.patient.openTimeline, S.patient.openTimeline)));
+
+  // 8. Record Status (Archive / Restore)
+  const statusCard = el("section", { class: "section overview-card overview-card-full" },
+    overviewCardHead(ov.recordStatusTitle,
+      badge(archived ? ov.statusArchived : ov.statusActive, archived ? "neutral" : "ok", archived ? "lock" : "check")),
+    el("p", { class: "muted", text: archived ? ov.statusArchivedBody : ov.statusActiveBody }),
+    el("div", { class: "action-bar" },
+      el("button", {
+        type: "button",
+        class: archived ? "btn btn-primary" : "btn btn-secondary",
+        onclick: () => archiveDialog(p, archived),
+      }, archived ? S.patient.restore : S.patient.archive)));
+
+  return el("div", { class: "overview-grid" },
+    identityCard,
+    allergiesCard,
+    modalityCard,
+    labsCard,
+    vitalsCard,
+    treatmentCard,
+    followUpCard,
+    statusCard);
+}
+
+// ---- Screen Entry -----------------------------------------------------------
+
 export function patientScreen({ id }) {
   const state = store.get();
   const p = patientById(state, id);
@@ -285,33 +544,52 @@ export function patientScreen({ id }) {
     archived ? badge(S.patients.tabArchived, "neutral", "lock") : null);
 
   const q = queryParams();
-  const tab = TABS.includes(q.tab) ? q.tab : "overview";
+  const tab = normalizeTab(q.tab);
   const tabsNode = chartTabs(p, tab);
 
-  const actions = archived
-    ? el("div", { class: "action-bar" }, el("button", { type: "button", class: "btn btn-secondary", onclick: () => moreDialog(p) }, S.patient.more))
-    : el("div", { class: "action-bar" },
-      linkButton(`#/patient/${p.id}/rx/new`, S.patient.newPrescription, "primary"),
-      linkButton(`#/patient/${p.id}/labs/new?from=${tab}`, S.patient.addLab, "secondary"),
-      linkButton(`#/patient/${p.id}/medicine/new?from=${tab}`, S.patient.addMedicine, "secondary"),
-      el("button", { type: "button", class: "btn btn-secondary", onclick: () => moreDialog(p) }, S.patient.more));
+  let actions = null;
+  if (!archived) {
+    if (tab === "labs") {
+      actions = el("div", { class: "action-bar" },
+        linkButton(`#/patient/${p.id}/labs/new?from=labs`, S.patient.addLab, "primary"));
+    } else if (tab === "medicines") {
+      actions = el("div", { class: "action-bar" },
+        linkButton(`#/patient/${p.id}/medicine/new?from=medicines`, S.patient.addMedicine, "primary"));
+    } else if (tab === "dialysis") {
+      actions = el("div", { class: "action-bar" },
+        linkButton(`#/patient/${p.id}/dialysis/hd/new`, S.patient.addHdPrescription, "primary"),
+        linkButton(`#/patient/${p.id}/dialysis/pd/new`, S.patient.addPdPrescription, "secondary"));
+    }
+  }
+
+  let archivedBlock = null;
+  if (archived) {
+    archivedBlock = el("div", { class: "archived-block" },
+      notice(S.patient.archivedBanner, { kind: "info" }),
+      el("div", { class: "action-bar" },
+        el("button", {
+          type: "button",
+          class: "btn btn-primary",
+          onclick: () => archiveDialog(p, true),
+        }, S.patient.restore)));
+  }
 
   let content;
-  if (tab === "labs") content = labCard(state, p);
-  else if (tab === "medicines") content = medicinesCard(state, p, today, archived);
+  if (tab === "labs") content = labsTabContent(state, p);
+  else if (tab === "medicines") content = medicinesTabContent(state, p, today, archived);
+  else if (tab === "dialysis") content = dialysisTabContent(state, p);
   else if (tab === "timeline") content = timelineCard(state, p);
-  else content = overviewCard(state, p, today);
+  else content = overviewGrid(state, p, today, archived);
 
   const node = frame(
     el("div", { class: "chart-head" },
       pageHead(p.name, { back: "#/patients", backLabel: S.patient.backLink }),
       meta,
       tabsNode),
-    archived ? notice(S.patient.archivedBanner, { kind: "info" }) : null,
+    archivedBlock,
     actions,
     content,
   );
-  // A section switch keeps keyboard focus on the chosen section link (the h1 on first open).
   const focus = q.tab ? tabsNode.querySelector('[aria-current="true"]') : null;
   return { title: S.meta.titles.patient, node, nav: "patients", focus };
 }

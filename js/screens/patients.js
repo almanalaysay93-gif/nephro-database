@@ -23,7 +23,7 @@ function patientRow(state, p, today) {
         el("span", { text: p.id }),
         el("span", { text: S.patients.rowMeta(age, sexLabel(p.sex)) })),
       el("span", { class: "row-visit", text: next ? S.patients.nextVisit(fmtDate(next.date)) : S.patients.noNextVisit }),
-      el("span", { class: "row-egfr", text: egfr ? S.patients.eGFRLatest(egfr.lab.value) : S.patients.noEGFR })));
+      el("span", { class: "row-egfr", text: egfr ? S.patients.eGFRLatest(egfr.lab.value, egfr.lab.unit || egfr.test.unit) : S.patients.noEGFR })));
 }
 
 function addButton() {

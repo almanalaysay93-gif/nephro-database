@@ -5,7 +5,8 @@
    1024px (desktop: container and gutter 32) and 1440px. app.css and this file use these literal values.
    Line heights per size follow DESIGN 4.2 and are paired with --text-* below. */
 
-:root {
+:root,
+html[data-theme="light"] {
   color-scheme: light;
 
   --color-bg: oklch(98.5% 0.003 195);
@@ -115,7 +116,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --color-bg: oklch(17% 0.006 195);
     --color-surface: oklch(22% 0.007 195);
@@ -147,6 +148,39 @@
     --color-danger-hover: oklch(78% 0.160 22);
     --elev-3: 0 12px 32px rgb(0 0 0 / 0.55);
   }
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: oklch(17% 0.006 195);
+  --color-surface: oklch(22% 0.007 195);
+  --color-surface-sunken: oklch(19.5% 0.006 195);
+  --color-border: oklch(34% 0.008 195);
+  --color-border-strong: oklch(56% 0.008 195);
+  --color-text: oklch(95% 0.005 195);
+  --color-text-2: oklch(83% 0.006 195);
+  --color-text-muted: oklch(75% 0.006 195);
+  --color-accent: oklch(78% 0.110 190);
+  --color-accent-ink: oklch(78% 0.110 190);
+  --color-on-accent: oklch(20% 0.020 230);
+  --color-accent-soft: oklch(30% 0.040 190);
+  --color-high: oklch(76% 0.140 35);
+  --color-low: oklch(80% 0.090 260);
+  --color-ok: oklch(80% 0.140 150);
+  --color-warn-ink: oklch(84% 0.130 85);
+  --color-warn-soft: oklch(32% 0.050 80);
+  --color-danger: oklch(72% 0.160 22);
+  --color-demo-bg: oklch(94% 0.008 200);
+  --color-demo-ink: oklch(17% 0.012 235);
+  --color-toast-bg: oklch(34% 0.015 235);
+  --color-toast-text: oklch(95% 0.005 195);
+  --color-toast-action: oklch(78% 0.110 190);
+  --color-glass: oklch(22% 0.014 235 / 0.88);
+  --color-scrim: oklch(0% 0 0 / 0.60);
+  --color-hover: oklch(26% 0.008 195);
+  --color-primary-hover: oklch(84% 0.090 190);
+  --color-danger-hover: oklch(78% 0.160 22);
+  --elev-3: 0 12px 32px rgb(0 0 0 / 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -108,13 +108,24 @@ a {
   margin: 0 auto;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
 }
 
 .brand {
+  min-width: 0;
   font-weight: var(--weight-semibold);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
+  overflow-wrap: anywhere;
+}
+
+.theme-toggle {
+  margin-inline-start: auto;
+  flex: none;
+  min-height: var(--target-min);
+  padding-inline: var(--space-3);
 }
 
 .demo-band {
@@ -941,6 +952,12 @@ a.timeline-text {
   stroke-width: 1;
 }
 
+.trend .pt-neutral {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
 .trend .tick {
   fill: var(--color-text-muted);
   font-size: var(--text-xs);
@@ -1562,7 +1579,7 @@ a.timeline-text {
 
 @media (min-width: 720px) {
   .chart-tabs {
-    max-width: 32rem;
+    max-width: 40rem;
   }
 
   .summary-row {
@@ -1584,6 +1601,126 @@ a.timeline-text {
   .summary-lab {
     grid-template-columns: minmax(0, 1fr) 8.5rem;
   }
+}
+
+/* ---- NEPHRO-CHART-02: overview grid, fieldsets, radios, dialysis history ---- */
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.archived-block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.overview-card {
+  align-content: start;
+}
+
+@media (min-width: 720px) {
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .overview-card-full {
+    grid-column: 1 / -1;
+  }
+}
+
+.fieldset {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.fieldset legend {
+  padding-inline: var(--space-1);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+@media (min-width: 600px) {
+  .form-row-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.radio-label input[type="radio"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  flex: none;
+  accent-color: var(--color-accent);
+}
+
+.draft-history-details {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+
+.draft-history-summary {
+  min-height: var(--target-min);
+  display: flex;
+  align-items: center;
+  color: var(--color-accent-ink);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.draft-history-list {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.draft-history-item {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 /* Glass stays on the top bar and bottom nav only; respect users who ask for less transparency. */

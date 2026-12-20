@@ -5,32 +5,76 @@
 import { S } from "./strings.js";
 import { addDays, deepFreeze, fmtDate, hashString, todayISO } from "./lib.js";
 
-// Demo reference ranges. These are fictional display values (A-6), not clinical guidance.
-export const LAB_TESTS = [
-  { key: "creatinine", name: S.lab.testCreatinine, unit: "µmol/L", low: 53, high: 115 },
-  { key: "egfr", name: S.lab.testEgfr, unit: "mL/min/1.73m²", low: 60, high: 120 },
-  { key: "potassium", name: S.lab.testPotassium, unit: "mmol/L", low: 3.5, high: 5.0 },
-  { key: "haemoglobin", name: S.lab.testHaemoglobin, unit: "g/L", low: 120, high: 160 },
-  { key: "phosphate", name: S.lab.testPhosphate, unit: "mmol/L", low: 0.8, high: 1.5 },
-  { key: "calcium", name: S.lab.testCalcium, unit: "mmol/L", low: 2.2, high: 2.6 },
-  { key: "pth", name: S.lab.testPth, unit: "pmol/L", low: 1.6, high: 6.9 },
-  { key: "albumin", name: S.lab.testAlbumin, unit: "g/L", low: 35, high: 50 },
+export const LAB_CATEGORIES = [
+  { key: "kidneyFunction", name: S.lab.categories.kidneyFunction },
+  { key: "electrolytes", name: S.lab.categories.electrolytes },
+  { key: "anemiaIron", name: S.lab.categories.anemiaIron },
+  { key: "mineralBone", name: S.lab.categories.mineralBone },
+  { key: "dialysisMonitoring", name: S.lab.categories.dialysisMonitoring },
 ];
+
+// Threshold-free nephrology lab catalog. Suggested units assist entry only and remain editable.
+export const LAB_TESTS = [
+  // Kidney function (5)
+  { key: "creatinine", category: "kidneyFunction", name: S.lab.testCreatinine, suggestedUnits: ["µmol/L", "mg/dL"] },
+  { key: "egfr", category: "kidneyFunction", name: S.lab.testEgfr, suggestedUnits: ["mL/min/1.73m²"] },
+  { key: "bun", category: "kidneyFunction", name: S.lab.testBun, suggestedUnits: ["mmol/L", "mg/dL"] },
+  { key: "uacr", category: "kidneyFunction", name: S.lab.testUacr, suggestedUnits: ["mg/mmol", "mg/g"] },
+  { key: "urineProtein", category: "kidneyFunction", name: S.lab.testUrineProtein, suggestedUnits: ["g/24h", "g/L", "mg/dL"] },
+  // Electrolytes (4)
+  { key: "potassium", category: "electrolytes", name: S.lab.testPotassium, suggestedUnits: ["mmol/L", "mEq/L"] },
+  { key: "sodium", category: "electrolytes", name: S.lab.testSodium, suggestedUnits: ["mmol/L", "mEq/L"] },
+  { key: "bicarbonate", category: "electrolytes", name: S.lab.testBicarbonate, suggestedUnits: ["mmol/L", "mEq/L"] },
+  { key: "chloride", category: "electrolytes", name: S.lab.testChloride, suggestedUnits: ["mmol/L", "mEq/L"] },
+  // Anemia & iron (4)
+  { key: "haemoglobin", category: "anemiaIron", name: S.lab.testHaemoglobin, suggestedUnits: ["g/L", "g/dL"] },
+  { key: "ferritin", category: "anemiaIron", name: S.lab.testFerritin, suggestedUnits: ["µg/L", "ng/mL"] },
+  { key: "tsat", category: "anemiaIron", name: S.lab.testTsat, suggestedUnits: ["%"] },
+  { key: "iron", category: "anemiaIron", name: S.lab.testIron, suggestedUnits: ["µmol/L", "µg/dL"] },
+  // Mineral-bone (5)
+  { key: "phosphate", category: "mineralBone", name: S.lab.testPhosphate, suggestedUnits: ["mmol/L", "mg/dL"] },
+  { key: "calcium", category: "mineralBone", name: S.lab.testCalcium, suggestedUnits: ["mmol/L", "mg/dL"] },
+  { key: "pth", category: "mineralBone", name: S.lab.testPth, suggestedUnits: ["pmol/L", "pg/mL"] },
+  { key: "vitd", category: "mineralBone", name: S.lab.testVitd, suggestedUnits: ["nmol/L", "ng/mL"] },
+  { key: "alp", category: "mineralBone", name: S.lab.testAlp, suggestedUnits: ["U/L"] },
+  // Dialysis monitoring (5)
+  { key: "albumin", category: "dialysisMonitoring", name: S.lab.testAlbumin, suggestedUnits: ["g/L", "g/dL"] },
+  { key: "urr", category: "dialysisMonitoring", name: S.lab.testUrr, suggestedUnits: ["%"] },
+  { key: "ktv", category: "dialysisMonitoring", name: S.lab.testKtv, suggestedUnits: ["ratio"] },
+  { key: "urineVolume", category: "dialysisMonitoring", name: S.lab.testUrineVolume, suggestedUnits: ["mL/24h", "mL"] },
+  { key: "effluentWbc", category: "dialysisMonitoring", name: S.lab.testEffluentWbc, suggestedUnits: ["cells/µL", "×10⁶/L"] },
+].map((t) => ({ ...t, unit: t.suggestedUnits[0] }));
+
+export const LAB_CONTEXT_OPTIONS = [
+  { key: "", label: S.lab.contextOptions.none },
+  { key: "pre", label: S.lab.contextOptions.pre },
+  { key: "post", label: S.lab.contextOptions.post },
+  { key: "interdialytic", label: S.lab.contextOptions.interdialytic },
+];
+
+export function labContextLabel(key) {
+  if (key === "pre") return S.lab.contextOptions.pre;
+  if (key === "post") return S.lab.contextOptions.post;
+  if (key === "interdialytic") return S.lab.contextOptions.interdialytic;
+  return "";
+}
+
+export const MODALITY_OPTIONS = [
+  { key: "", label: S.patient.modalities[""] },
+  { key: "ckd", label: S.patient.modalities.ckd },
+  { key: "hd", label: S.patient.modalities.hd },
+  { key: "capd", label: S.patient.modalities.capd },
+  { key: "apd", label: S.patient.modalities.apd },
+  { key: "transplant", label: S.patient.modalities.transplant },
+  { key: "conservative", label: S.patient.modalities.conservative },
+];
+
+export function modalityLabel(key) {
+  return S.patient.modalities[key || ""] || key || S.patient.overview.notRecorded;
+}
 
 export function labTest(key) {
   return LAB_TESTS.find((t) => t.key === key) || null;
-}
-
-export function flagFor(value, test) {
-  if (value < test.low) return "below";
-  if (value > test.high) return "above";
-  return "within";
-}
-
-export function flagText(flag) {
-  if (flag === "above") return S.patient.flagAbove;
-  if (flag === "below") return S.patient.flagBelow;
-  return S.patient.flagWithin;
 }
 
 export function patientById(state, id) {
@@ -75,6 +119,35 @@ export function lastPrescription(state, patientId) {
   return list.length ? list[list.length - 1] : null;
 }
 
+export function dialysisDraftsFor(state, patientId, modality = null) {
+  const list = Array.isArray(state.dialysisDrafts) ? state.dialysisDrafts : [];
+  return list
+    .filter((d) => d.patientId === patientId && (!modality || d.modality === modality))
+    .slice()
+    .sort((a, b) => (b.version !== a.version ? b.version - a.version : b.seq - a.seq));
+}
+
+export function latestDialysisDraft(state, patientId, modality) {
+  return dialysisDraftsFor(state, patientId, modality)[0] || null;
+}
+
+export function nextDialysisVersion(state, patientId, modality) {
+  const existing = dialysisDraftsFor(state, patientId, modality);
+  return existing.length ? Math.max(...existing.map((d) => d.version || 0)) + 1 : 1;
+}
+
+export function vitalsFor(state, patientId) {
+  const list = Array.isArray(state.vitals) ? state.vitals : [];
+  return list
+    .filter((v) => v.patientId === patientId)
+    .slice()
+    .sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : b.seq - a.seq));
+}
+
+export function latestVitals(state, patientId) {
+  return vitalsFor(state, patientId)[0] || null;
+}
+
 // Timeline, newest first (C5). Date-based events only.
 export function timelineFor(state, patientId) {
   const events = [];
@@ -89,13 +162,19 @@ export function timelineFor(state, patientId) {
   for (const rx of state.prescriptions.filter((r) => r.patientId === patientId)) {
     events.push({ date: rx.issuedDate, seq: rx.seq, kind: "rx", rx });
   }
+  for (const d of (state.dialysisDrafts || []).filter((x) => x.patientId === patientId)) {
+    events.push({ date: d.effectiveDate || (d.savedAt ? d.savedAt.slice(0, 10) : ""), seq: d.seq, kind: "dialysisDraft", draft: d });
+  }
+  for (const v of (state.vitals || []).filter((x) => x.patientId === patientId)) {
+    events.push({ date: v.date, seq: v.seq, kind: "vital", vital: v });
+  }
   for (const a of state.appointments.filter((x) => x.patientId === patientId && x.status !== "cancelled")) {
     events.push({ date: a.date, seq: a.seq, kind: "visit", appointment: a });
   }
-  // M-4: seq values come from separate counters (labs, medicines, prescriptions, visits), so
-  // comparing them across kinds means nothing. Same-date ties use a fixed kind order, then the
-  // newest record of that kind first.
-  const kindRank = { medStop: 0, medStart: 1, rx: 2, lab: 3, visit: 4 };
+  // M-4: seq values come from separate counters (labs, medicines, prescriptions, dialysis drafts,
+  // vitals, visits), so comparing them across kinds means nothing. Same-date ties use a fixed
+  // kind order, then the newest record of that kind first.
+  const kindRank = { medStop: 0, medStart: 1, rx: 2, dialysisDraft: 3, vital: 4, lab: 5, visit: 6 };
   return events.sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? 1 : -1;
     if (a.kind !== b.kind) return kindRank[a.kind] - kindRank[b.kind];

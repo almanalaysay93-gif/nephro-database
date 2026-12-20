@@ -169,6 +169,12 @@
     background: var(--color-surface-sunken);
   }
 
+  /* Theme toggle flips palette tokens synchronously; transition only the 1px press transform so
+     background/border never lag behind the instant text/icon colour change. */
+  .theme-toggle {
+    transition: transform var(--motion-press) var(--ease-standard);
+  }
+
   .btn:active:not([aria-disabled="true"]),
   .sidebar-link:active,
   .nav-item:active {
@@ -222,6 +228,7 @@
   .btn,
   .btn-primary,
   .btn-secondary,
+  .theme-toggle,
   .sidebar-link,
   .nav-item,
   .dash-kpi,

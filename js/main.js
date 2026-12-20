@@ -5,10 +5,14 @@ import { S } from "./strings.js";
 import { el, icon } from "./lib.js";
 import * as store from "./store.js";
 import { route, start, refresh, currentIsForm } from "./router.js";
+import { initTheme, mountThemeToggle } from "./theme.js";
 import { NephroMotion } from "./motion.js";
 import { patientsScreen } from "./screens/patients.js";
 import { addPatientScreen } from "./screens/addPatient.js";
 import { patientScreen } from "./screens/patient.js";
+import { clinicalSummaryFormScreen } from "./screens/clinicalSummary.js";
+import { vitalsFormScreen } from "./screens/vitals.js";
+import { hdDraftFormScreen, pdDraftFormScreen } from "./screens/dialysis.js";
 import { medicineFormScreen } from "./screens/medicine.js";
 import { labHistoryScreen, labFormScreen } from "./screens/lab.js";
 import { draftScreen, issuedScreen } from "./screens/draft.js";
@@ -66,23 +70,29 @@ function buildSidebar() {
 
 function registerRoutes() {
   route("/dashboard", dashboardScreen);
-  route("/patients", patientsScreen);
   route("/patients/new", addPatientScreen);
-  route("/patient/:id", patientScreen);
-  route("/patient/:id/lab/:test", labHistoryScreen);
+  route("/patients", patientsScreen);
+  route("/patient/:id/edit", clinicalSummaryFormScreen);
+  route("/patient/:id/vitals/new", vitalsFormScreen);
+  route("/patient/:id/dialysis/hd/new", hdDraftFormScreen);
+  route("/patient/:id/dialysis/pd/new", pdDraftFormScreen);
   route("/patient/:id/labs/new", labFormScreen);
+  route("/patient/:id/lab/:test", labHistoryScreen);
   route("/patient/:id/medicine/new", medicineFormScreen);
   route("/patient/:id/medicine/:mid/edit", medicineFormScreen);
   route("/patient/:id/rx/new", draftScreen);
+  route("/patient/:id", patientScreen);
   route("/rx/:rxId", issuedScreen);
-  route("/calendar", appointmentsScreen);
   route("/calendar/new", appointmentFormScreen);
   route("/calendar/edit/:aid", appointmentFormScreen);
+  route("/calendar", appointmentsScreen);
   route("/about", aboutScreen);
 }
 
 function boot() {
+  initTheme();
   fillStaticText();
+  mountThemeToggle(document.querySelector(".top-inner"));
   buildBottomNav();
   buildSidebar();
   store.load();
