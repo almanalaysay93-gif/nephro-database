@@ -21,6 +21,9 @@ export function emptyState() {
     rxSeq: 0,
     dialysisSeq: 0,
     vitalSeq: 0,
+    chartSeq: 0,
+    labImageSeq: 0,
+    labRequestSeq: 0,
     patients: [],
     labs: [],
     medicines: [],
@@ -28,6 +31,9 @@ export function emptyState() {
     prescriptions: [],
     dialysisDrafts: [],
     vitals: [],
+    chartEntries: [],
+    labImages: [],
+    labRequests: [],
     drafts: {},
   };
 }
@@ -55,11 +61,12 @@ function validate(obj) {
   if (!obj.drafts || typeof obj.drafts !== "object" || Array.isArray(obj.drafts)) return false;
   const seqs = ["patientSeq", "labSeq", "medicineSeq", "apptSeq", "rxSeq"];
   if (!seqs.every((k) => Number.isInteger(obj[k]) && obj[k] >= 0)) return false;
-  // Backward-compatible optional collections added in NEPHRO-CHART-02.
-  if (obj.dialysisDrafts !== undefined && !Array.isArray(obj.dialysisDrafts)) return false;
-  if (obj.vitals !== undefined && !Array.isArray(obj.vitals)) return false;
-  if (obj.dialysisSeq !== undefined && (!Number.isInteger(obj.dialysisSeq) || obj.dialysisSeq < 0)) return false;
-  if (obj.vitalSeq !== undefined && (!Number.isInteger(obj.vitalSeq) || obj.vitalSeq < 0)) return false;
+  // Backward-compatible optional collections: data saved before they existed still loads.
+  // emptyState() supplies the missing ones in normalizeState().
+  const laterArrays = ["dialysisDrafts", "vitals", "chartEntries", "labImages", "labRequests"];
+  if (!laterArrays.every((k) => obj[k] === undefined || Array.isArray(obj[k]))) return false;
+  const laterSeqs = ["dialysisSeq", "vitalSeq", "chartSeq", "labImageSeq", "labRequestSeq"];
+  if (!laterSeqs.every((k) => obj[k] === undefined || (Number.isInteger(obj[k]) && obj[k] >= 0))) return false;
   // A stored issued record with zero lines is treated as corrupt (UX_STATES C9).
   if (obj.prescriptions.some((rx) => !rx || !Array.isArray(rx.lines) || rx.lines.length === 0)) return false;
   return true;
@@ -69,10 +76,6 @@ function normalizeState(obj) {
   return {
     ...emptyState(),
     ...obj,
-    dialysisSeq: obj.dialysisSeq ?? 0,
-    vitalSeq: obj.vitalSeq ?? 0,
-    dialysisDrafts: Array.isArray(obj.dialysisDrafts) ? obj.dialysisDrafts : [],
-    vitals: Array.isArray(obj.vitals) ? obj.vitals : [],
     patients: obj.patients.map((p) => ({
       allergies: "",
       modality: "",

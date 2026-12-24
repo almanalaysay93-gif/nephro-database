@@ -107,6 +107,36 @@ export function labsFor(state, patientId, testKey) {
     .sort((a, b) => (b.date < a.date ? -1 : b.date > a.date ? 1 : b.seq - a.seq));
 }
 
+// Distinct units used by these results, newest first. Results in different units must never share
+// one trend axis (Creatinine 2 mg/dL and 177 µmol/L are the same value).
+export function unitsOf(labsNewestFirst) {
+  return [...new Set(labsNewestFirst.map((l) => l.unit || ""))];
+}
+
+export function inRange(iso, from, to) {
+  return (!from || iso >= from) && (!to || iso <= to);
+}
+
+// Results table: dates newest first across, tests (catalog order) down. results(test, date) -> labs.
+export function labGrid(state, patientId) {
+  const labs = state.labs.filter((l) => l.patientId === patientId);
+  return {
+    dates: [...new Set(labs.map((l) => l.date))].sort().reverse(),
+    tests: LAB_TESTS.filter((t) => labs.some((l) => l.test === t.key)),
+    results: (testKey, date) => labs.filter((l) => l.test === testKey && l.date === date).sort((a, b) => a.seq - b.seq),
+  };
+}
+
+const newestFirst = (a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.seq - a.seq);
+
+export function labImagesFor(state, patientId) {
+  return state.labImages.filter((x) => x.patientId === patientId).sort(newestFirst);
+}
+
+export function labRequestsFor(state, patientId) {
+  return state.labRequests.filter((x) => x.patientId === patientId).sort(newestFirst);
+}
+
 export function nextAppointment(state, patientId, today) {
   const upcoming = state.appointments
     .filter((a) => a.patientId === patientId && a.status === "scheduled" && a.date >= today)
@@ -171,15 +201,63 @@ export function timelineFor(state, patientId) {
   for (const a of state.appointments.filter((x) => x.patientId === patientId && x.status !== "cancelled")) {
     events.push({ date: a.date, seq: a.seq, kind: "visit", appointment: a });
   }
+  for (const n of state.chartEntries.filter((x) => x.patientId === patientId)) {
+    events.push({ date: n.date, seq: n.seq, kind: "note", note: n });
+  }
+  for (const i of state.labImages.filter((x) => x.patientId === patientId)) {
+    events.push({ date: i.date, seq: i.seq, kind: "labImage", image: i });
+  }
+  for (const r of state.labRequests.filter((x) => x.patientId === patientId)) {
+    events.push({ date: r.date, seq: r.seq, kind: "labRequest", request: r });
+  }
   // M-4: seq values come from separate counters (labs, medicines, prescriptions, dialysis drafts,
   // vitals, visits), so comparing them across kinds means nothing. Same-date ties use a fixed
   // kind order, then the newest record of that kind first.
-  const kindRank = { medStop: 0, medStart: 1, rx: 2, dialysisDraft: 3, vital: 4, lab: 5, visit: 6 };
+  const kindRank = { visit: 0, note: 1, vital: 2, lab: 3, labImage: 4, labRequest: 5, medStop: 6, medStart: 7, rx: 8, dialysisDraft: 9 };
   return events.sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? 1 : -1;
     if (a.kind !== b.kind) return kindRank[a.kind] - kindRank[b.kind];
     return b.seq - a.seq;
   });
+}
+
+// The chart: timeline events grouped into one entry per visit date, newest first.
+export function chartDays(state, patientId) {
+  const days = [];
+  for (const ev of timelineFor(state, patientId)) {
+    const last = days[days.length - 1];
+    if (last && last.date === ev.date) last.events.push(ev);
+    else days.push({ date: ev.date, events: [ev] });
+  }
+  return days;
+}
+
+export const CHART_FILTERS = {
+  all: null,
+  notes: ["note"],
+  visits: ["visit"],
+  labs: ["lab", "labImage", "labRequest"],
+  medicines: ["medStart", "medStop", "rx"],
+  vitals: ["vital"],
+  dialysis: ["dialysisDraft"],
+};
+
+// Keeps the matching events of each day and drops days with none. textOf(event) is the searched text;
+// every typed word must appear in it.
+export function filterChartDays(days, { query = "", kind = "all", from = "", to = "" }, textOf) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const kinds = CHART_FILTERS[kind];
+  return days
+    .filter((d) => inRange(d.date, from, to))
+    .map((d) => ({
+      date: d.date,
+      events: d.events.filter((ev) => {
+        if (kinds && !kinds.includes(ev.kind)) return false;
+        const text = words.length ? textOf(ev).toLowerCase() : "";
+        return words.every((w) => text.includes(w));
+      }),
+    }))
+    .filter((d) => d.events.length > 0);
 }
 
 // Reminders strip (D-12, C13): visits today and scheduled visits already past.
@@ -305,12 +383,15 @@ export function issueDraft(state, draft, today, header, patientName) {
     }));
   if (lines.length === 0) throw new Error("no lines");
   state.rxSeq += 1;
+  const patient = patientById(state, draft.patientId);
   const id = `RX-${String(state.rxSeq).padStart(4, "0")}`;
   const record = {
     id,
     seq: state.rxSeq,
     patientId: draft.patientId,
     patientName,
+    patientBirthDate: patient ? patient.birthDate : "",
+    patientSex: patient ? patient.sex : "",
     issuedAt: new Date().toISOString(),
     issuedDate: today,
     status: "ISSUED",

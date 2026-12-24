@@ -6,16 +6,19 @@ import { el } from "../lib.js";
 import * as store from "../store.js";
 import { frame } from "../data.js";
 import { pageHead, section, openDialog, toast, notice, linkButton } from "../ui.js";
+import { clearPictures } from "../images.js";
 import { go } from "../router.js";
 import { mountThemeToggle } from "../theme.js";
 
 export function aboutScreen() {
   const errBox = el("div", { class: "summary-box", "aria-live": "polite" });
 
-  function doReset() {
+  async function doReset() {
     try {
+      await clearPictures();
       store.resetAll();
     } catch (err) {
+      console.error(err);
       errBox.replaceChildren(notice(S.about.storageFull, { kind: "warn" }));
       return;
     }
