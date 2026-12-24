@@ -42,7 +42,7 @@ function eventText(ev) {
     case "dialysisDraft": return `${S.patient.eventDialysisDraft}: ${dialysisModalityLabel(ev.draft)} ${S.dialysis.versionNumber(ev.draft.version)}`;
     case "vital": return `${S.patient.eventVital}: ${vitalText(ev.vital)}`;
     case "visit": return `${S.patient.eventVisit}: ${[ev.appointment.time, ev.appointment.reason, visitStatus(ev.appointment)].filter(Boolean).join(" · ")}`;
-    case "note": return `${S.patient.eventNote}: ${NOTE_FIELDS.map((k) => ev.note[k]).filter(Boolean).join(" · ")}`;
+    case "note": return `${S.patient.eventNote}: ${NOTE_FIELDS.filter((k) => ev.note[k]).map((k) => `${k[0].toUpperCase()}: ${ev.note[k]}`).join(" · ")}`;
     default: return "";
   }
 }
@@ -115,9 +115,9 @@ function noteArticle(note, appointments) {
   const stamp = new Date(note.savedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
   return el("article", { class: "chart-note" },
     el("p", { class: "row-meta", text: [note.id, visit ? S.chart.forVisit(visit.time) : "", S.chart.savedAt(stamp)].filter(Boolean).join(" · ") }),
-    NOTE_FIELDS.filter((k) => note[k]).map((k) => el("div", null,
+    NOTE_FIELDS.map((k) => el("div", null,
       el("h3", { class: "row-name", text: S.chartForm[k] }),
-      el("p", { class: "note-text", text: note[k] }))));
+      el("p", { class: note[k] ? "note-text" : "muted", text: note[k] || S.patient.overview.notRecorded }))));
 }
 
 function dayLabs(p, events) {
@@ -215,7 +215,7 @@ export function chartFormScreen({ id }) {
   const doneRow = el("label", { class: "check-label", for: "cn-done" }, doneBox, el("span", { text: S.chartForm.markDone }));
   const texts = Object.fromEntries(NOTE_FIELDS.map((k) => [k, el("textarea", { class: "input textarea", rows: "3" })]));
   const dateField = field({ id: "cn-date", label: S.chartForm.date, control: dateInput, required: true });
-  const textFields = NOTE_FIELDS.map((k) => field({ id: `cn-${k}`, label: S.chartForm[k], control: texts[k] }));
+  const textFields = NOTE_FIELDS.map((k) => field({ id: `cn-${k}`, label: S.chartForm[k], control: texts[k], hint: S.chartForm[`${k}Hint`] }));
   const chosen = () => visits.find((a) => a.id === visitSelect.value) || null;
 
   // A linked visit fixes the date, so an entry can never sit under a different day than its visit.
@@ -233,7 +233,7 @@ export function chartFormScreen({ id }) {
   const form = el("form", { class: "form", novalidate: true, id: "chart-form" },
     field({ id: "cn-visit", label: S.chartForm.visit, control: visitSelect }).wrap,
     dateField.wrap,
-    textFields.map((f) => f.wrap),
+    el("fieldset", { class: "fieldset" }, el("legend", { text: S.chartForm.soapLegend }), textFields.map((f) => f.wrap)),
     doneRow,
     el("p", { class: "field-hint", text: S.chartForm.note }),
     el("div", { class: "form-actions" },
