@@ -13,12 +13,10 @@ import {
   activeMedicines, buildDraft, confirmBlocker, draftLines, fingerprintFor, freezeRecord, issueDraft, patientById, reconcileDraft,
 } from "../domain.js";
 import { go, refresh, currentPathIs } from "../router.js";
+import { ageSex, printScreen } from "./printDoc.js";
+import { demoHeader } from "./shared.js";
 
 const FIELD_KEYS = { dose: S.rx.colDose, frequency: S.rx.colFrequency, directions: S.rx.colDirections };
-
-function header() {
-  return { clinic: S.rx.headerClinic, doctor: S.rx.headerDoctor, licence: S.rx.headerLicence, ptr: S.rx.headerPtr };
-}
 
 function blockerText(b, count) {
   if (!b) return "";
@@ -240,7 +238,7 @@ export function draftScreen({ id }) {
         const now = todayISO();
         if (fingerprintFor(next, patientId, now) !== d2.fingerprint) { stale = true; return; }
         if (confirmBlocker(draftLines(next, d2, now), d2)) { stale = true; return; }
-        issuedId = issueDraft(next, d2, now, header(), patientName);
+        issuedId = issueDraft(next, d2, now, demoHeader(), patientName);
       });
     } catch (err) {
       if (!(err instanceof StorageFullError)) console.error(err);
@@ -318,7 +316,6 @@ export function issuedScreen({ rxId }) {
       nav: "patients",
     };
   }
-  const head = rx.header || {};
   const thead = el("thead", null, el("tr", null,
     el("th", { scope: "col", text: S.rx.colName }),
     el("th", { scope: "col", text: S.rx.colStrength }),
@@ -333,35 +330,26 @@ export function issuedScreen({ rxId }) {
     cell(l.strength, S.rx.colStrength), cell(l.dose, S.rx.colDose), cell(l.route, S.rx.colRoute),
     cell(l.frequency, S.rx.colFrequency), cell(l.directions, S.rx.colDirections)));
 
-  const node = frame(
-    el("div", { class: "rx-print-banner" }, S.rx.printBanner),
-    pageHead(S.rx.number(rx.id)),
-    badge(S.rx.issuedBadge, "ok", "lock"),
-    el("p", { class: "muted", text: S.rx.issuedNote }),
-    el("section", { class: "rx-doc", "aria-label": S.rx.number(rx.id) },
-      el("div", { class: "print-header" },
-        el("p", { class: "print-banner-line", text: S.rx.printBanner }),
-        el("p", { class: "doc-clinic", text: head.clinic || "" }),
-        el("p", { text: head.doctor || "" }),
-        el("p", { text: head.licence || "" }),
-        el("p", { text: head.ptr || "" })),
-      el("div", { class: "rx-doc-body" },
-      el("dl", { class: "rx-doc-meta" },
-        el("div", null, el("dt", { text: S.rx.fieldPatient }), el("dd", { text: rx.patientName })),
-        el("div", null, el("dt", { text: S.rx.fieldDate }), el("dd", null, el("time", { datetime: rx.issuedDate, text: fmtDate(rx.issuedDate) }))),
-        el("div", null, el("dt", { text: S.rx.fieldStatus }), el("dd", { text: S.rx.issuedBadge }))),
+  return printScreen({
+    docType: "rx",
+    metaTitle: S.meta.titles.rxIssued,
+    title: S.rx.number(rx.id),
+    back: `#/patient/${rx.patientId}?tab=medicines`,
+    intro: [badge(S.rx.issuedBadge, "ok", "lock"), el("p", { class: "muted", text: S.rx.issuedNote })],
+    header: rx.header,
+    banner: S.rx.printBanner,
+    footer: `${S.rx.number(rx.id)} · ${rx.patientName}`,
+    // Prescriptions issued before birth date and sex were stored simply leave that row out.
+    meta: [
+      [S.rx.fieldPatient, rx.patientName],
+      [S.rx.fieldPatientId, rx.patientId],
+      [S.rx.fieldAgeSex, ageSex(rx.patientBirthDate, rx.patientSex, rx.issuedDate)],
+      [S.rx.fieldDate, fmtDate(rx.issuedDate)],
+    ],
+    body: [
       el("h2", { class: "section-title", text: S.rx.printMedicines }),
       el("div", { class: "table-scroll" },
         el("table", { class: "data-table rx-table" }, thead, el("tbody", null, rows))),
-      el("p", { class: "doc-signature", text: S.rx.fieldSignature }),
-      el("div", { class: "print-footer" },
-        el("p", { text: `${S.rx.number(rx.id)} · ${rx.patientName}` }),
-        el("p", { text: S.rx.printBanner })))),
-    el("div", { class: "print-watermark", "aria-hidden": "true" },
-      el("span", null, S.rx.printBanner), el("span", null, S.rx.printBanner), el("span", null, S.rx.printBanner)),
-    el("div", { class: "action-bar" },
-      el("button", { type: "button", class: "btn btn-primary", onclick: () => window.print() }, S.rx.printButton)),
-    el("p", { class: "muted rx-print-hint", text: S.rx.printHint }),
-  );
-  return { title: S.meta.titles.rxIssued, node, nav: "patients" };
+    ],
+  });
 }

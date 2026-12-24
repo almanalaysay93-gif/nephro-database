@@ -1,7 +1,9 @@
-// Pieces shared by several screens: reminders strip (C13) and sex labels.
+// Pieces shared by several screens: reminders strip (C13), sex and dialysis labels, demo header, lab pictures.
 
 import { S } from "../strings.js";
-import { el, icon, todayISO } from "../lib.js";
+import { el, fmtDate, icon, todayISO } from "../lib.js";
+import { readPicture } from "../images.js";
+import { notice } from "../ui.js";
 import { remindersFor } from "../domain.js";
 import * as store from "../store.js";
 
@@ -33,4 +35,32 @@ export function remindersStrip() {
     count ? null : null,
     el("p", { class: "reminders-note", text: S.reminders.note }),
     more);
+}
+
+// Demo clinic and doctor details printed on every document.
+export function demoHeader() {
+  return { clinic: S.rx.headerClinic, doctor: S.rx.headerDoctor, licence: S.rx.headerLicence, ptr: S.rx.headerPtr };
+}
+
+export function dialysisModalityLabel(d) {
+  if (d.modality === "hd") return S.dialysis.modalityHd;
+  if (d.pdSubtype === "capd") return S.dialysis.modalityCapd;
+  if (d.pdSubtype === "apd") return S.dialysis.modalityApd;
+  return d.modality.toUpperCase();
+}
+
+// Picture thumbnail that opens the full file in a new tab. The blob URL is released on route change.
+export function labPicture(image) {
+  const box = el("div", { class: "lab-picture" }, el("p", { class: "muted", text: S.lab.pictureLoading }));
+  readPicture(image.blobKey).then((blob) => {
+    if (!blob) throw new Error(`picture ${image.id} not found`);
+    const url = URL.createObjectURL(blob);
+    window.addEventListener("hashchange", () => URL.revokeObjectURL(url), { once: true });
+    box.replaceChildren(el("a", { class: "lab-picture-link", href: url, target: "_blank", rel: "noopener", "aria-label": S.lab.pictureOpen(image.id) },
+      el("img", { src: url, alt: S.lab.pictureAlt(image.id, fmtDate(image.date)) })));
+  }).catch((err) => {
+    console.error(err);
+    box.replaceChildren(notice(S.lab.pictureMissing, { kind: "warn" }));
+  });
+  return box;
 }

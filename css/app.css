@@ -1144,16 +1144,6 @@ a.timeline-text {
   display: none;
 }
 
-.rx-print-banner {
-  display: none;
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-demo-bg);
-  color: var(--color-demo-ink);
-  font-weight: var(--weight-bold);
-  border-radius: var(--radius-md);
-  text-align: center;
-}
-
 .rx-doc {
   box-shadow: var(--elev-1);
   display: grid;
@@ -1659,6 +1649,7 @@ a.timeline-text {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
+  align-items: start;
 }
 
 @media (min-width: 600px) {
@@ -1750,5 +1741,348 @@ a.timeline-text {
   .summary-link,
   .card-link {
     text-decoration: underline;
+  }
+}
+
+/* ---- Chart by visit, lab results table and pictures, lab request, print preview ---- */
+
+.filter-grid,
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.chart-day {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.chart-lines {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+/* The list previews each line; the full text is in the opened entry. */
+.chart-day .chart-lines li {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.chart-note {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.note-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cell-link {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+}
+
+/* Scrolls sideways on phones: a value or unit must never break in the middle. */
+.result-table {
+  min-width: 34rem;
+}
+
+.result-table th,
+.result-table td {
+  overflow-wrap: break-word;
+}
+
+.lab-grid {
+  width: auto;
+  min-width: 100%;
+}
+
+.lab-grid td,
+.lab-grid thead th {
+  white-space: nowrap;
+}
+
+/* The test name stays visible while the dates scroll. */
+.lab-grid tr > th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 8rem;
+  background: var(--color-surface);
+}
+
+.lab-grid .lab-grid-group > th {
+  position: static;
+  background: var(--color-surface-sunken);
+}
+
+.lab-grid-group span {
+  position: sticky;
+  left: var(--space-2);
+}
+
+.picture-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+
+.picture-card,
+.picture-preview {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  justify-items: start;
+}
+
+.picture-preview:empty {
+  display: none;
+}
+
+.lab-picture-link {
+  display: block;
+}
+
+.lab-picture img,
+.picture-preview img {
+  display: block;
+  max-height: 20rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.picture-preview img {
+  max-height: 32rem;
+}
+
+/* Lets the fixed-width sheet shrink to the column on phones. */
+.print-view {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.print-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+/* The sheet is paper in both themes, so it swaps the text tokens for the print palette. */
+.sheet {
+  --color-text: var(--color-print-ink);
+  --color-text-2: var(--color-print-ink);
+  --color-text-muted: var(--color-print-ink);
+  --color-border: var(--color-print-rule);
+  --color-border-strong: var(--color-print-rule);
+  display: flex;
+  flex-direction: column;
+  width: var(--paper-w);
+  max-width: 100%;
+  min-height: var(--paper-h);
+  margin-inline: auto;
+  padding: 8mm 16mm;
+  background: var(--color-print-paper);
+  color: var(--color-print-ink);
+  border-radius: 0;
+  box-shadow: var(--elev-3);
+  font-size: 10.5pt;
+}
+
+.sheet[data-small] {
+  padding: 8mm 10mm;
+  font-size: 9.5pt;
+}
+
+.sheet[data-small] .rx-doc-body {
+  gap: 2.5mm;
+}
+
+.sheet[data-small] .section-title {
+  font-size: 11pt;
+}
+
+.sheet[data-small] .doc-signature {
+  margin-top: 11mm;
+}
+
+.sheet[data-small] .check-group {
+  margin-bottom: 2.5mm;
+}
+
+.sheet[data-small] .check-group li {
+  padding: 0.3mm 0;
+  font-size: 8.5pt;
+}
+
+.sheet .rx-doc-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sheet .print-header,
+.sheet .print-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 4mm;
+  font-size: 8pt;
+}
+
+.sheet .print-header {
+  padding-bottom: 1.5mm;
+  border-bottom: 1px solid var(--color-print-rule);
+}
+
+.sheet .print-footer {
+  justify-content: space-between;
+  padding-top: 1.5mm;
+  border-top: 1px solid var(--color-print-rule);
+}
+
+.sheet .print-banner-line {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 9pt;
+  font-weight: var(--weight-bold);
+}
+
+.sheet .doc-clinic {
+  flex-basis: 100%;
+  font-size: 12pt;
+  font-weight: var(--weight-bold);
+}
+
+.sheet .rx-doc-meta {
+  grid-template-columns: repeat(auto-fit, minmax(38mm, 1fr));
+}
+
+.sheet .rx-doc-meta dd {
+  overflow-wrap: anywhere;
+}
+
+/* The signature line sits at the right with room to sign above it. */
+.sheet .doc-signature {
+  align-self: flex-end;
+  width: 70mm;
+  max-width: 100%;
+  margin-top: 16mm;
+  padding-top: 1.5mm;
+}
+
+/* Narrow paper: six columns do not fit, so each medicine becomes a labelled block. */
+.sheet[data-small] .rx-table {
+  display: block;
+  min-width: 0;
+}
+
+.sheet[data-small] .rx-table thead {
+  display: none;
+}
+
+.sheet[data-small] .rx-table tbody {
+  display: block;
+}
+
+.sheet[data-small] .rx-table tr {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5mm 3mm;
+  margin: 0;
+  padding: 2mm 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-print-rule);
+  border-radius: 0;
+}
+
+.sheet[data-small] .rx-table td {
+  display: block;
+  width: auto;
+  padding: 0;
+  border: 0;
+}
+
+.sheet[data-small] .rx-table td::before {
+  content: attr(data-label);
+  display: block;
+  font-size: 7pt;
+  font-weight: var(--weight-regular);
+}
+
+.sheet[data-small] .rx-table td:first-child {
+  grid-column: span 2;
+  font-weight: var(--weight-bold);
+}
+
+.sheet[data-small] .rx-table td:last-child {
+  grid-column: 1 / -1;
+}
+
+.check-sheet {
+  columns: 3 44mm;
+  column-gap: 6mm;
+}
+
+.check-group {
+  break-inside: avoid;
+  margin-bottom: 4mm;
+}
+
+.check-group h3 {
+  font-size: 10pt;
+  border-bottom: 1px solid var(--color-print-rule);
+}
+
+.check-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.check-group li {
+  display: flex;
+  gap: 2mm;
+  padding: 0.8mm 0;
+  font-size: 9.5pt;
+  overflow-wrap: anywhere;
+}
+
+.check-group .is-requested {
+  font-weight: var(--weight-bold);
+}
+
+/* Drawn with a border and a character, so it prints with background graphics off. */
+.tick-box {
+  flex: none;
+  width: 4mm;
+  height: 4mm;
+  border: 1px solid var(--color-print-ink);
+  font-size: 10pt;
+  line-height: 3.6mm;
+  text-align: center;
+}
+
+@media screen and (max-width: 719px) {
+  .sheet,
+  .sheet[data-small] {
+    min-height: 0;
+    padding: var(--space-4);
   }
 }

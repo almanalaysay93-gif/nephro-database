@@ -10,18 +10,21 @@ import {
   activeMedicines,
   dialysisDraftsFor,
   labContextLabel,
+  labGrid,
+  labImagesFor,
+  labRequestsFor,
   lastPrescription,
   latestDialysisDraft,
   latestLabs,
   modalityLabel,
   nextAppointment,
   patientById,
-  timelineFor,
   vitalsFor,
 } from "../domain.js";
 import { pageHead, section, badge, notice, linkButton, openDialog, toast } from "../ui.js";
 import { refresh, currentPathIs, queryParams } from "../router.js";
-import { sexLabel } from "./shared.js";
+import { chartTab } from "./chart.js";
+import { dialysisModalityLabel, labPicture, sexLabel } from "./shared.js";
 
 const TABS = ["overview", "labs", "medicines", "dialysis", "timeline"];
 
@@ -88,21 +91,50 @@ function labRowItem(p, test, lab, fromTab) {
       el("time", { class: "row-meta", datetime: lab.date, text: fmtDate(lab.date) })));
 }
 
-function labsTabContent(state, p) {
-  const rows = latestLabs(state, p.id);
-  if (!rows.length) {
-    return section(S.patient.latestLabs, el("p", { class: "muted", text: S.patient.noLabs }));
-  }
-  const groups = LAB_CATEGORIES
-    .map((cat) => ({
-      cat,
-      items: rows.filter(({ test }) => test.category === cat.key),
-    }))
-    .filter((g) => g.items.length > 0);
+// One row per test, one column per date. The date sits in the header, so units stay beside each value.
+function labTable(state, p) {
+  const grid = labGrid(state, p.id);
+  return el("div", { class: "table-scroll", tabindex: "0", role: "region", "aria-label": S.lab.tableTitle },
+    el("table", { class: "data-table lab-grid" },
+      el("thead", null, el("tr", null,
+        el("th", { scope: "col", text: S.lab.colTest }),
+        grid.dates.map((d) => el("th", { scope: "col" },
+          el("a", { class: "cell-link", href: `#/patient/${p.id}/visit/${d}`, text: fmtDate(d) }))))),
+      LAB_CATEGORIES.map((cat) => {
+        const tests = grid.tests.filter((t) => t.category === cat.key);
+        return tests.length ? el("tbody", null,
+          el("tr", { class: "lab-grid-group" }, el("th", { scope: "rowgroup", colspan: grid.dates.length + 1 }, el("span", { text: cat.name }))),
+          tests.map((t) => el("tr", null,
+            el("th", { scope: "row" }, el("a", { class: "cell-link", href: `#/patient/${p.id}/lab/${t.key}?from=labs`, text: t.name })),
+            grid.dates.map((d) => el("td", null, grid.results(t.key, d).map((lab) => el("div", null,
+              `${formatNumber(lab.value)} `,
+              el("span", { class: "unit", text: [lab.unit, labContextLabel(lab.context)].filter(Boolean).join(" · ") })))))))) : null;
+      })));
+}
 
+function pictureCard(state, p, image, archived) {
+  const encoded = state.labs.filter((l) => l.imageId === image.id).length;
+  return el("li", { class: "picture-card" },
+    labPicture(image),
+    el("p", { class: "row-name", text: `${image.id} · ${fmtDate(image.date)}` }),
+    el("p", { class: "row-meta", text: S.lab.encodedCount(encoded) }),
+    archived ? null : linkButton(`#/patient/${p.id}/labs/new?image=${image.id}&from=labs`, S.lab.encodeFrom, "secondary", { "aria-label": S.lab.encodeFromLabel(image.id) }));
+}
+
+function labsTabContent(state, p, archived) {
+  const images = labImagesFor(state, p.id);
+  const requests = labRequestsFor(state, p.id);
   return el("div", { class: "screen" },
-    groups.map((g) => section(g.cat.name,
-      el("ul", { class: "card-list" }, g.items.map(({ test, lab }) => labRowItem(p, test, lab, "labs"))))));
+    state.labs.some((l) => l.patientId === p.id)
+      ? section(S.lab.tableTitle, el("p", { class: "muted", text: S.lab.tableNote }), labTable(state, p))
+      : section(S.lab.tableTitle, el("p", { class: "muted", text: S.patient.noLabs })),
+    images.length ? section(S.lab.picturesTitle,
+      el("ul", { class: "picture-grid" }, images.map((image) => pictureCard(state, p, image, archived)))) : null,
+    requests.length ? section(S.labRequest.listTitle,
+      el("ul", { class: "card-list" }, requests.map((r) => el("li", { class: "card-row" },
+        el("a", { class: "card-link", href: `#/labrequest/${r.id}` },
+          el("span", { class: "row-name", text: S.labRequest.number(r.id) }),
+          el("span", { class: "row-meta", text: `${fmtDate(r.date)} · ${S.labRequest.testCount(r.tests.length + r.other.split(",").filter((x) => x.trim()).length)}` })))))) : null);
 }
 
 // ---- Medications tab --------------------------------------------------------
@@ -171,13 +203,6 @@ function medicinesTabContent(state, p, today, archived) {
 }
 
 // ---- Dialysis tab -----------------------------------------------------------
-
-function dialysisModalityLabel(d) {
-  if (d.modality === "hd") return S.dialysis.modalityHd;
-  if (d.pdSubtype === "capd") return S.dialysis.modalityCapd;
-  if (d.pdSubtype === "apd") return S.dialysis.modalityApd;
-  return d.modality.toUpperCase();
-}
 
 function dialysisFieldRows(d) {
   const f = d.fields || {};
@@ -268,50 +293,6 @@ function dialysisTabContent(state, p) {
     notice(S.dialysis.safetyBanner, { kind: "warn" }),
     dialysisModalityCard(S.dialysis.latestHdTitle, S.dialysis.noHdDraft, hdDrafts),
     dialysisModalityCard(S.dialysis.latestPdTitle, S.dialysis.noPdDraft, pdDrafts));
-}
-
-// ---- Timeline tab -----------------------------------------------------------
-
-function timelineText(ev) {
-  switch (ev.kind) {
-    case "lab":
-      return `${S.patient.eventLab}: ${ev.test ? ev.test.name : ev.lab.test} ${formatNumber(ev.lab.value)} ${ev.lab.unit || ""}`.trim();
-    case "medStart":
-      return `${S.patient.eventMedicineStarted}: ${ev.medicine.name}`;
-    case "medStop":
-      return `${S.patient.eventMedicineStopped}: ${ev.medicine.name}`;
-    case "rx":
-      return `${S.patient.eventPrescription}: ${S.rx.number(ev.rx.id)}`;
-    case "dialysisDraft":
-      return `${S.patient.eventDialysisDraft}: ${dialysisModalityLabel(ev.draft)} ${S.dialysis.versionNumber(ev.draft.version)}`;
-    case "vital": {
-      const parts = [];
-      if (ev.vital.systolic != null && ev.vital.diastolic != null) parts.push(`${ev.vital.systolic}/${ev.vital.diastolic} mmHg`);
-      if (ev.vital.weight != null) parts.push(`${formatNumber(ev.vital.weight)} kg`);
-      return `${S.patient.eventVital}${parts.length ? `: ${parts.join(" · ")}` : ""}`;
-    }
-    case "visit":
-      return `${S.patient.eventVisit}${ev.appointment.reason ? `: ${ev.appointment.reason}` : ""}`;
-    default:
-      return "";
-  }
-}
-
-function timelineCard(state, p) {
-  const events = timelineFor(state, p.id);
-  const body = events.length
-    ? el("ol", { class: "timeline" }, events.map((ev) => {
-      let href = null;
-      if (ev.kind === "rx") href = `#/rx/${ev.rx.id}`;
-      else if (ev.kind === "lab") href = `#/patient/${p.id}/lab/${ev.lab.test}?from=timeline`;
-      else if (ev.kind === "dialysisDraft") href = `#/patient/${p.id}?tab=dialysis`;
-      const text = timelineText(ev);
-      return el("li", { class: `timeline-item timeline-${ev.kind}` },
-        el("time", { datetime: ev.date, class: "timeline-date", text: fmtDate(ev.date) }),
-        href ? el("a", { class: "timeline-text", href, text }) : el("span", { class: "timeline-text", text }));
-    }))
-    : el("p", { class: "muted", text: S.patient.timelineEmpty });
-  return section(S.patient.timelineTitle, el("p", { class: "muted", text: S.patient.timelineNote }), body);
 }
 
 // ---- Chart Tabs & Overview --------------------------------------------------
@@ -551,7 +532,8 @@ export function patientScreen({ id }) {
   if (!archived) {
     if (tab === "labs") {
       actions = el("div", { class: "action-bar" },
-        linkButton(`#/patient/${p.id}/labs/new?from=labs`, S.patient.addLab, "primary"));
+        linkButton(`#/patient/${p.id}/labs/new?from=labs`, S.patient.addLab, "primary"),
+        linkButton(`#/patient/${p.id}/labrequest/new`, S.patient.addLabRequest, "secondary"));
     } else if (tab === "medicines") {
       actions = el("div", { class: "action-bar" },
         linkButton(`#/patient/${p.id}/medicine/new?from=medicines`, S.patient.addMedicine, "primary"));
@@ -559,6 +541,9 @@ export function patientScreen({ id }) {
       actions = el("div", { class: "action-bar" },
         linkButton(`#/patient/${p.id}/dialysis/hd/new`, S.patient.addHdPrescription, "primary"),
         linkButton(`#/patient/${p.id}/dialysis/pd/new`, S.patient.addPdPrescription, "secondary"));
+    } else if (tab === "timeline") {
+      actions = el("div", { class: "action-bar" },
+        linkButton(`#/patient/${p.id}/chart/new`, S.chart.add, "primary"));
     }
   }
 
@@ -575,10 +560,10 @@ export function patientScreen({ id }) {
   }
 
   let content;
-  if (tab === "labs") content = labsTabContent(state, p);
+  if (tab === "labs") content = labsTabContent(state, p, archived);
   else if (tab === "medicines") content = medicinesTabContent(state, p, today, archived);
   else if (tab === "dialysis") content = dialysisTabContent(state, p);
-  else if (tab === "timeline") content = timelineCard(state, p);
+  else if (tab === "timeline") content = chartTab(state, p);
   else content = overviewGrid(state, p, today, archived);
 
   const node = frame(
